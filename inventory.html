@@ -1,0 +1,59 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Inventory — Wendell Wax Records</title><link rel="icon" href="favicon.webp"><link rel="stylesheet" href="styles.css"><link rel="stylesheet" href="commerce.css"><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script><script src="supabase-config.js" defer></script><script src="site.js" defer></script><script src="inventory.js" defer></script><script src="script.js" defer></script></head><body class="commerce-page"><div class="topline"><span>WENDELL, NORTH CAROLINA</span><span>THE WORLD’S ONLY DOG-OWNED AUDIO BOUTIQUE</span><span>3 N MAIN STREET</span></div>
+  <header class="site-header">
+    <a class="brand" href="index.html" aria-label="Wendell Wax Records home"><img class="brand-logo" src="assets/wwr-logo.webp" alt="Wendell Wax Records logo"><span>WENDELL WAX <b>RECORDS</b></span></a>
+    <button class="menu-toggle" aria-expanded="false" aria-controls="main-nav" aria-label="Open menu"><span></span><span></span></button>
+    <nav id="main-nav" class="main-nav" aria-label="Main navigation"><a href="inventory.html">Inventory</a><a href="merch.html">Merch</a><a href="ziggy-recommends.html">Ziggy’s picks</a><a href="ziggy-loves.html">Ziggy Loves</a><a href="parody-covers.html">Parody covers</a><a href="after-party.html">After Party</a><a href="the-owners.html">The owners</a><a href="index.html#visit">Visit</a><a href="cart.html">Cart <span id="header-cart-count">0</span></a></nav>
+  </header>
+  <main>
+    <section class="inventory-section" aria-labelledby="inventory-search-title">
+      <div class="inventory-inner">
+        <div class="inventory-search-area">
+          <div class="inventory-search-heading">
+            <div>
+              <p class="eyebrow">Dig through the crates</p>
+              <h1 id="inventory-search-title">Search the inventory</h1>
+              <p class="inventory-search-description">Browse the latest records and availability. Inventory is updated by the shop through its private management dashboard.</p>
+              <p class="inventory-image-bridge-status" id="inventory-image-bridge-status" aria-live="polite" hidden></p>
+            </div>
+            <div class="inventory-search-tools">
+              <label class="inventory-search">
+                <span class="visually-hidden">Search records by title or artist</span>
+                <input id="inventory-search" type="search" placeholder="Search title or artist" autocomplete="off">
+                <span class="search-icon" aria-hidden="true">⌕</span>
+              </label>
+              <label class="inventory-filter">
+                <span>Filter</span>
+                <select id="inventory-filter">
+                  <option value="all">All records</option>
+                  <option value="featured">Featured only</option>
+                </select>
+              </label>
+              <label class="inventory-sort">
+                <span>Sort by</span>
+                <select id="inventory-sort">
+                  <option value="title">Title</option>
+                  <option value="recently-added">Recently added</option>
+                </select>
+              </label>
+              <div class="inventory-sort-directions" role="group" aria-label="Sort direction">
+                <button class="sort-direction-button active" id="sort-ascending" type="button" aria-label="Sort A to Z" aria-pressed="true">↑</button>
+                <button class="sort-direction-button" id="sort-descending" type="button" aria-label="Sort Z to A" aria-pressed="false">↓</button>
+                <span id="sort-direction-label">A to Z</span>
+              </div>
+              <button class="refresh-button" id="refresh-inventory" type="button">Refresh inventory</button>
+            </div>
+          </div>
+          <p class="inventory-results-count" id="inventory-results-count" aria-live="polite">Loading inventory…</p>
+          <div class="inventory-grid" id="inventory-grid" aria-live="polite"></div>
+          <p class="inventory-empty-state" id="inventory-empty-state" hidden></p>
+          <nav class="inventory-pagination" aria-label="Inventory pages">
+            <button class="page-button" id="inventory-page-previous" type="button" aria-label="Previous inventory page">← Previous</button>
+            <span id="inventory-page-status" aria-live="polite">Page 1 of 1</span>
+            <button class="page-button" id="inventory-page-next" type="button" aria-label="Next inventory page">Next →</button>
+          </nav>
+        </div>
+      </div>
+    </section>
+
+    
+  </main><footer class="site-footer"><a class="brand footer-brand" href="index.html"><img class="brand-logo" src="assets/wwr-logo.webp" alt="Wendell Wax Records logo"><span>WENDELL WAX <b>RECORDS</b></span></a><p>AN AUDIO BOUTIQUE<br>DOWNTOWN WENDELL, NORTH CAROLINA</p><div class="footer-right"><span>© <span id="year">2026</span> WENDELL WAX RECORDS</span></div></footer></body></html>

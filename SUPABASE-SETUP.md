@@ -1,0 +1,142 @@
+# Wendell Wax Records — Supabase setup
+
+The website is configured to use this project's Supabase URL and browser-safe publishable key in `supabase-config.js`. The publishable key is not a secret; database and storage security must be enforced by the policies below.
+
+## 1. Create the administrator account
+
+In Supabase Dashboard, open **Authentication → Users → Add user**. Create the store owner's email and password. Confirm the user if the dashboard offers that option. Open the new user and copy its **User UID**.
+
+Do not enable public sign-ups for this site. Create administrator accounts manually from the Supabase dashboard.
+
+## 2. Run the database and security SQL
+
+Open **SQL Editor → New query**. Replace `PASTE_ADMIN_USER_UUID_HERE` in the SQL below with the UID copied in step 1. Then run the complete script.
+
+```sql
+create table if not exists public.inventory_items (
+  id uuid primary key default gen_random_uuid(),
+  title text not null,
+  artist text not null default '',
+  description text,
+  price numeric(10,2),
+  quantity integer not null default 0,
+  condition text,
+  format text,
+  cover_color text,
+  image_url text,
+  image_path text,
+  featured boolean not null default false,
+  row_order integer not null default 0,
+  date_added timestamptz default now(),
+  created_at timestamptz default now()
+);
+
+alter table public.inventory_items add column if not exists description text;
+alter table public.inventory_items add column if not exists price numeric(10,2);
+alter table public.inventory_items add column if not exists quantity integer not null default 0;
+alter table public.inventory_items add column if not exists condition text;
+alter table public.inventory_items add column if not exists format text;
+alter table public.inventory_items add column if not exists cover_color text;
+alter table public.inventory_items add column if not exists image_url text;
+alter table public.inventory_items add column if not exists image_path text;
+alter table public.inventory_items add column if not exists featured boolean not null default false;
+alter table public.inventory_items add column if not exists row_order integer not null default 0;
+alter table public.inventory_items add column if not exists date_added timestamptz default now();
+alter table public.inventory_items add column if not exists created_at timestamptz default now();
+
+create table if not exists public.music_tracks (
+  id uuid primary key default gen_random_uuid(),
+  title text not null,
+  artist text not null,
+  audio_path text not null,
+  cover_image_url text,
+  cover_image_path text,
+  sort_order integer not null default 0,
+  is_active boolean not null default true,
+  created_at timestamptz default now()
+);
+alter table public.music_tracks add column if not exists cover_image_url text;
+alter table public.music_tracks add column if not exists cover_image_path text;
+alter table public.music_tracks add column if not exists sort_order integer not null default 0;
+alter table public.music_tracks add column if not exists is_active boolean not null default true;
+alter table public.music_tracks add column if not exists created_at timestamptz default now();
+
+alter table public.inventory_items enable row level security;
+alter table public.music_tracks enable row level security;
+
+-- Remove the broad example policies from the initial quick-start, if they were created.
+drop policy if exists "Public can view inventory" on public.inventory_items;
+drop policy if exists "Admins can manage inventory" on public.inventory_items;
+drop policy if exists "Public can view music" on public.music_tracks;
+drop policy if exists "Admins can manage music" on public.music_tracks;
+drop policy if exists "Public read inventory items" on public.inventory_items;
+drop policy if exists "Owner manages inventory items" on public.inventory_items;
+drop policy if exists "Public read music tracks" on public.music_tracks;
+drop policy if exists "Owner manages music tracks" on public.music_tracks;
+
+create policy "Public read inventory items" on public.inventory_items
+for select to anon, authenticated using (true);
+create policy "Owner manages inventory items" on public.inventory_items
+for all to authenticated
+using (auth.uid() = 'PASTE_ADMIN_USER_UUID_HERE'::uuid)
+with check (auth.uid() = 'PASTE_ADMIN_USER_UUID_HERE'::uuid);
+create policy "Public read music tracks" on public.music_tracks
+for select to anon, authenticated using (true);
+create policy "Owner manages music tracks" on public.music_tracks
+for all to authenticated
+using (auth.uid() = 'PASTE_ADMIN_USER_UUID_HERE'::uuid)
+with check (auth.uid() = 'PASTE_ADMIN_USER_UUID_HERE'::uuid);
+
+-- Public bucket downloads; only the designated owner can upload, update, or delete.
+drop policy if exists "Owner uploads store media" on storage.objects;
+drop policy if exists "Owner updates store media" on storage.objects;
+drop policy if exists "Owner deletes store media" on storage.objects;
+create policy "Owner uploads store media" on storage.objects
+for insert to authenticated
+with check (bucket_id in ('music','product-images') and auth.uid() = 'PASTE_ADMIN_USER_UUID_HERE'::uuid);
+create policy "Owner updates store media" on storage.objects
+for update to authenticated
+using (bucket_id in ('music','product-images') and auth.uid() = 'PASTE_ADMIN_USER_UUID_HERE'::uuid)
+with check (bucket_id in ('music','product-images') and auth.uid() = 'PASTE_ADMIN_USER_UUID_HERE'::uuid);
+create policy "Owner deletes store media" on storage.objects
+for delete to authenticated
+using (bucket_id in ('music','product-images') and auth.uid() = 'PASTE_ADMIN_USER_UUID_HERE'::uuid);
+```
+
+## 3. Create the storage buckets
+
+Open **Storage → New bucket** and create these exact bucket names (spelling matters), both with **Public bucket** enabled:
+
+- `music`
+- `product-images` (plural; not `product-image`)
+
+Do not create additional upload policies in the dashboard; the SQL above creates owner-only upload/update/delete policies.
+
+
+## 4. How the buckets, tables, and website connect
+
+- `music` stores the actual audio file.
+- `product-images` stores product photos and song artwork.
+- `music_tracks` stores the song title, artist, audio file path, artwork URL, and whether the song is active.
+- `inventory_items` stores product details and product-image URLs.
+
+**Important:** Uploading a file into Storage alone does not create a row in a database table. The website reads the `music_tracks` table, not a list of every file in the bucket. Use the Store Manager's **Manage music** form to upload the audio and artwork together. It uploads the files and creates the matching `music_tracks` row.
+
+For files already uploaded manually, the simplest reliable method is to upload them again through the Store Manager after the setup and code update. This creates the database connection automatically. You can then delete the manually uploaded duplicate from Storage.
+
+## 5. Test locally
+
+Open the project folder in VS Code. Use the Live Server extension to open `index.html` (do not test by opening the file directly). Visit `admin.html`, sign in with the administrator email/password, and try adding one inventory item, then add a music track with both an audio file and its cover image. The dashboard uploads both files and creates the matching database rows. Check that the public inventory page and homepage show them.
+
+## 6. Publish
+
+After local testing, commit and push the changed files to the existing GitHub repository. GitHub Pages will deploy the update.
+
+## Security notes
+
+- `supabase-config.js` contains only the URL and publishable key, which are designed for browser use.
+- Never put a Supabase secret key or service-role key in this repository.
+- Do not enable public user registration. Create the owner account manually.
+- The SQL binds write access to one specific Auth user UID. If you change the owner account, update the UID in the RLS policies.
+- Public music and product images are downloadable by anyone because the buckets are public. Do not upload private or unlicensed material.
+- This starter manager does not implement sales checkout or decrement inventory automatically; it manages catalogue quantities only.

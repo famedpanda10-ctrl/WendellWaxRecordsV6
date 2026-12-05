@@ -1,0 +1,16 @@
+# Dependencies and local tooling
+node_modules/
+.supabase/
+supabase/.temp/
+
+# Secrets and local environment files
+.env
+.env.*
+!.env.example
+
+# OS / editor files
+.DS_Store
+Thumbs.db
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json

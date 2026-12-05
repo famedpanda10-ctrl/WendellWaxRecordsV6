@@ -24,6 +24,45 @@ if (headerSearchToggle && headerSearch) {
 
 const CART_STORAGE_KEY = "wendell-wax-cart";
 
+const NAV_LINK_DETAILS = {
+  "inventory.html": ["Inventory", "Find your next favorite."],
+  "merch.html": ["Merch", "Wear the wax."],
+  "ziggy-recommends.html": ["Ziggy’s Picks", "Handpicked by Ziggy."],
+  "ziggy-loves.html": ["Ziggy Loves", "Discover his favorites."],
+  "parody-covers.html": ["Parody Covers", "A twist on classics."],
+  "after-party.html": ["After Party", "Keep the music going."],
+  "the-owners.html": ["The Owners", "Meet the faces behind the wax."],
+  "index.html#visit": ["Visit", "Come dig with us."],
+  "cart.html": ["Cart", "Make it yours."]
+};
+
+function addNavigationDescriptions() {
+  document.querySelectorAll("#main-nav > a").forEach((link, index) => {
+    const details = NAV_LINK_DETAILS[link.getAttribute("href")];
+    if (!details || link.dataset.descriptionAdded) return;
+
+    const count = link.querySelector("#header-cart-count");
+    const main = document.createElement("span");
+    main.className = "nav-link-main";
+    const title = document.createElement("span");
+    title.className = "nav-link-title";
+    title.textContent = details[0];
+    main.append(title);
+    if (count) main.append(count);
+
+    const description = document.createElement("span");
+    description.className = "nav-link-description";
+    description.id = `nav-link-description-${index}`;
+    description.textContent = details[1];
+
+    link.replaceChildren(main, description);
+    link.setAttribute("aria-describedby", description.id);
+    link.dataset.descriptionAdded = "true";
+  });
+}
+
+addNavigationDescriptions();
+
 const LOCATION_ADDRESS = "3 N Main Street, Wendell, NC 27591";
 const GOOGLE_MAPS_URL = "https://maps.google.com/?daddr=3+N+Main+Street,+Wendell,+NC+27591";
 const APPLE_MAPS_URL = "https://maps.apple.com/?daddr=3%20N%20Main%20Street,%20Wendell,%20NC%2027591";

@@ -89,8 +89,12 @@ with check (auth.uid() = 'PASTE_ADMIN_USER_UUID_HERE'::uuid);
 
 -- Public bucket downloads; only the designated owner can upload, update, or delete.
 drop policy if exists "Owner uploads store media" on storage.objects;
+drop policy if exists "Owner reads store media metadata" on storage.objects;
 drop policy if exists "Owner updates store media" on storage.objects;
 drop policy if exists "Owner deletes store media" on storage.objects;
+create policy "Owner reads store media metadata" on storage.objects
+for select to authenticated
+using (bucket_id in ('music','product-images') and auth.uid() = 'PASTE_ADMIN_USER_UUID_HERE'::uuid);
 create policy "Owner uploads store media" on storage.objects
 for insert to authenticated
 with check (bucket_id in ('music','product-images') and auth.uid() = 'PASTE_ADMIN_USER_UUID_HERE'::uuid);
@@ -102,6 +106,15 @@ create policy "Owner deletes store media" on storage.objects
 for delete to authenticated
 using (bucket_id in ('music','product-images') and auth.uid() = 'PASTE_ADMIN_USER_UUID_HERE'::uuid);
 ```
+
+For guest Stripe checkout, also apply the commerce migrations in this order after the tables and owner policies above are set up:
+
+1. `supabase/migrations/202611290001_commerce_backend.sql` (replace the owner UID placeholder before running).
+2. `supabase/migrations/202611300001_checkout_service_role_grants.sql`.
+3. `supabase/migrations/202612050001_checkout_reservations_and_idempotency.sql`.
+4. `supabase/migrations/202612050002_public_form_policy_hardening.sql`.
+
+The third migration adds reserved-stock tracking and payment validation; the fourth hardens public-form insert policies. Both are additive and do not reset existing data. Apply them before deploying the updated checkout and webhook functions. Review `BACKEND-SETUP.md` for Stripe secrets, CORS origins, webhook subscriptions, and required scheduled cleanup.
 
 ## 3. Create the storage buckets
 

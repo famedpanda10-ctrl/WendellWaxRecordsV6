@@ -6,11 +6,67 @@ const checkoutStatus = document.querySelector("#cart-checkout-status");
 const emailInput = document.querySelector("#cart-email");
 
 let checkoutInProgress = false;
+let checkoutFingerprint = "";
+let checkoutIdempotencyKey = "";
+
+function createCheckoutIdempotencyKey() {
+  if (crypto.randomUUID) return crypto.randomUUID();
+  const bytes = new Uint8Array(16);
+  crypto.getRandomValues(bytes);
+  const hex = Array.from(bytes, byte => byte.toString(16).padStart(2, "0")).join("");
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-4${hex.slice(13, 16)}-${
+    (8 + (parseInt(hex[16], 16) % 4)).toString(16)
+  }${hex.slice(17, 20)}-${hex.slice(20)}`;
+}
+
+function getCheckoutIdempotencyKey(items, email) {
+  const fingerprint = JSON.stringify({
+    email: email.trim().toLowerCase(),
+    items: items.map(item => ({ id: item.id, quantity: item.quantity }))
+  });
+  if (fingerprint === checkoutFingerprint && checkoutIdempotencyKey) {
+    return checkoutIdempotencyKey;
+  }
+
+  checkoutFingerprint = fingerprint;
+  try {
+    const stored = JSON.parse(sessionStorage.getItem("wendell-checkout-request") || "null");
+    if (stored?.fingerprint === fingerprint && /^[0-9a-f-]{36}$/i.test(stored.key)) {
+      checkoutIdempotencyKey = stored.key;
+      return checkoutIdempotencyKey;
+    }
+  } catch (error) {
+    console.warn("Could not read the saved checkout request key:", error);
+  }
+
+  checkoutIdempotencyKey = createCheckoutIdempotencyKey();
+  try {
+    sessionStorage.setItem("wendell-checkout-request", JSON.stringify({
+      fingerprint,
+      key: checkoutIdempotencyKey
+    }));
+  } catch (error) {
+    console.warn("Could not save the checkout request key:", error);
+  }
+  return checkoutIdempotencyKey;
+}
+
+function clearCheckoutAttempt() {
+  checkoutFingerprint = "";
+  checkoutIdempotencyKey = "";
+  try {
+    sessionStorage.removeItem("wendell-checkout-request");
+  } catch (error) {
+    console.warn("Could not clear the saved checkout request key:", error);
+  }
+  checkoutStatus.textContent = "Checkout was canceled. Your cart is still saved.";
+}
 
 function renderCartPage() {
   const items = window.WendellCart.getItems();
 
   list.replaceChildren();
+  list.setAttribute("aria-live", "polite");
 
   if (!items.length) {
     list.innerHTML = `
@@ -46,6 +102,12 @@ function renderCartPage() {
       price.textContent = `$${item.price.toFixed(2)} each`;
 
       copy.append(title, artist, price);
+      if (item.availabilityMessage) {
+        const availability = document.createElement("span");
+        availability.className = "cart-item-availability";
+        availability.textContent = item.availabilityMessage;
+        copy.append(availability);
+      }
 
       const actions = document.createElement("div");
       actions.className = "cart-page-item-actions";
@@ -56,9 +118,11 @@ function renderCartPage() {
       const quantity = document.createElement("input");
       quantity.type = "number";
       quantity.min = "1";
+      quantity.step = "1";
       quantity.max = String(item.maxQuantity);
       quantity.value = String(item.quantity);
       quantity.dataset.cartPageQuantity = item.id;
+      quantity.setAttribute("aria-label", `Quantity for ${item.title}`);
 
       label.append(quantity);
 
@@ -69,6 +133,7 @@ function renderCartPage() {
       remove.type = "button";
       remove.dataset.cartPageRemove = item.id;
       remove.textContent = "Remove";
+      remove.setAttribute("aria-label", `Remove ${item.title} from cart`);
 
       actions.append(label, total, remove);
 
@@ -89,17 +154,19 @@ function renderCartPage() {
     `$${window.WendellCart.subtotal().toFixed(2)}`;
 
   checkoutButton.disabled =
-    items.length === 0 || checkoutInProgress;
+    items.length === 0 ||
+    checkoutInProgress;
 }
 
 list.addEventListener("change", event => {
   const input = event.target.closest("[data-cart-page-quantity]");
 
   if (input) {
-    window.WendellCart.setQuantity(
+    const updated = window.WendellCart.setQuantity(
       input.dataset.cartPageQuantity,
       Number(input.value)
     );
+    if (!updated) renderCartPage();
   }
 });
 
@@ -112,6 +179,9 @@ list.addEventListener("click", event => {
 });
 
 window.addEventListener("wendell-cart-updated", renderCartPage);
+window.addEventListener("wendell-cart-error", event => {
+  checkoutStatus.textContent = event.detail.message;
+});
 
 async function getCheckoutError(error) {
   if (error?.context && typeof error.context.clone === "function") {
@@ -166,6 +236,7 @@ checkoutForm.addEventListener("submit", async event => {
         {
           body: {
             email: emailInput.value.trim(),
+            idempotency_key: getCheckoutIdempotencyKey(items, emailInput.value),
             items: items.map(item => ({
               id: item.id,
               quantity: item.quantity
@@ -184,6 +255,7 @@ checkoutForm.addEventListener("submit", async event => {
     );
 
     if (error) {
+      if (error.context?.status === 410) clearCheckoutAttempt();
       const message = await getCheckoutError(error);
 
       throw new Error(
@@ -194,6 +266,11 @@ checkoutForm.addEventListener("submit", async event => {
     if (!data?.url) {
       throw new Error("Checkout did not return a redirect URL.");
     }
+    const checkoutUrl = new URL(data.url);
+    if (checkoutUrl.protocol !== "https:" ||
+        !["checkout.stripe.com", "buy.stripe.com"].includes(checkoutUrl.hostname)) {
+      throw new Error("Checkout returned an untrusted payment URL.");
+    }
 
     console.info(
       `Total checkout preparation: ${
@@ -203,7 +280,7 @@ checkoutForm.addEventListener("submit", async event => {
 
     checkoutStatus.textContent = "Redirecting to secure payment...";
 
-    window.location.replace(data.url);
+    window.location.replace(checkoutUrl.href);
 
   } catch (error) {
     console.error("Could not start checkout:", error);

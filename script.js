@@ -8,22 +8,33 @@ if (header && toggle && nav && brand) {
   let layoutFrame = 0;
 
   const updateNavigationLayout = () => {
-    if (layoutFrame) cancelAnimationFrame(layoutFrame);
+    if (layoutFrame) return;
     layoutFrame = requestAnimationFrame(() => {
       layoutFrame = 0;
-      if (header.classList.contains('nav-collapsed')) {
-        header.classList.remove('nav-collapsed');
-      }
+      const measuredNav = nav.cloneNode(true);
+      measuredNav.removeAttribute('id');
+      measuredNav.removeAttribute('aria-label');
+      measuredNav.classList.remove('open');
+      measuredNav.querySelectorAll('[id]').forEach(element => element.removeAttribute('id'));
+      measuredNav.style.cssText =
+        'position:fixed;top:0;left:-100000px;display:flex;flex-direction:row;width:max-content;visibility:hidden;pointer-events:none';
+      document.body.append(measuredNav);
+      const navigationWidth = measuredNav.getBoundingClientRect().width;
+      measuredNav.remove();
 
       const headerStyle = getComputedStyle(header);
       const horizontalPadding =
         parseFloat(headerStyle.paddingLeft) + parseFloat(headerStyle.paddingRight);
       const availableWidth = header.clientWidth - horizontalPadding;
       const requiredWidth =
-        brand.getBoundingClientRect().width + nav.scrollWidth + minimumNavigationGap;
+        brand.getBoundingClientRect().width + navigationWidth + minimumNavigationGap;
       const shouldCollapse = requiredWidth > availableWidth;
 
-      header.classList.toggle('nav-collapsed', shouldCollapse);
+      const isCollapsed = header.classList.contains('nav-collapsed');
+      if (shouldCollapse !== isCollapsed) {
+        header.classList.toggle('nav-collapsed', shouldCollapse);
+      }
+
       if (!shouldCollapse && nav.classList.contains('open')) {
         nav.classList.remove('open');
         toggle.setAttribute('aria-expanded', 'false');
@@ -44,6 +55,24 @@ if (header && toggle && nav && brand) {
   window.addEventListener('resize', updateNavigationLayout, { passive: true });
   document.fonts?.ready.then(updateNavigationLayout);
   updateNavigationLayout();
+
+  const closeNavigation = () => {
+    nav.classList.remove('open');
+    toggle.setAttribute('aria-expanded', 'false');
+    toggle.setAttribute('aria-label', 'Open menu');
+  };
+
+  document.addEventListener('pointerdown', event => {
+    if (nav.classList.contains('open') && !header.contains(event.target)) {
+      closeNavigation();
+    }
+  });
+  document.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && nav.classList.contains('open')) {
+      closeNavigation();
+      toggle.focus();
+    }
+  });
 }
 
 toggle?.addEventListener('click', () => {
@@ -56,4 +85,5 @@ nav?.querySelectorAll('a').forEach((link) => link.addEventListener('click', () =
   toggle?.setAttribute('aria-expanded', 'false');
   toggle?.setAttribute('aria-label', 'Open menu');
 }));
-document.querySelector('#year').textContent = String(new Date().getFullYear());
+const yearElement = document.querySelector('#year');
+if (yearElement) yearElement.textContent = String(new Date().getFullYear());

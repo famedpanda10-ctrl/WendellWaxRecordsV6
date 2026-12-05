@@ -1,9 +1,12 @@
 const sampleRecords = ["#c36c4c", "#5d7893", "#bba34d", "#7d9a72"];
 let inventoryItems = [];
 let inventoryPage = 1;
+let inventoryTotalCount = 0;
+let inventoryRequestId = 0;
 let inventoryLoadState = "loading";
 let inventorySortDirection = "asc";
 const inventoryPageSize = 8;
+let inventorySearchTimer;
 const inventorySearch = document.querySelector("#inventory-search");
 const inventoryFilter = document.querySelector("#inventory-filter");
 const inventorySort = document.querySelector("#inventory-sort");
@@ -20,6 +23,19 @@ const nextInventoryPage = document.querySelector("#inventory-page-next");
 const refreshInventoryButton = document.querySelector("#refresh-inventory");
 const headerSearchInput = document.querySelector("#header-search-input");
 
+function getInventoryImageUrl(value) {
+  if (typeof value !== "string" || !value.trim() || value.length > 2048) return "";
+  try {
+    const url = new URL(value, window.location.href);
+    return url.protocol === "https:" ||
+      (url.protocol === "http:" && url.origin === window.location.origin)
+      ? url.href
+      : "";
+  } catch {
+    return "";
+  }
+}
+
 function updateSortDirectionControls() {
   const alphabeticalSort = inventorySort.value === "title";
   const ascending = inventorySortDirection === "asc";
@@ -32,20 +48,10 @@ function updateSortDirectionControls() {
 
 function renderInventory() {
   const query = inventorySearch.value.trim().toLocaleLowerCase();
-  const filter = inventoryFilter.value;
-  const filteredItems = inventoryItems.filter(item => `${item.title} ${item.artist}`.toLocaleLowerCase().includes(query) && (filter === "all" || item.featured));
-  filteredItems.sort((a, b) => {
-    let result = inventorySort.value === "title"
-      ? a.title.localeCompare(b.title, undefined, { sensitivity: "base" })
-      : new Date(a.dateAdded || 0) - new Date(b.dateAdded || 0);
-    if (!result) result = (a.rowOrder || 0) - (b.rowOrder || 0);
-    return inventorySortDirection === "asc" ? result : -result;
-  });
   updateSortDirectionControls();
-  const pageCount = Math.max(1, Math.ceil(filteredItems.length / inventoryPageSize));
-  inventoryPage = Math.min(Math.max(1, inventoryPage), pageCount);
+  const pageCount = Math.max(1, Math.ceil(inventoryTotalCount / inventoryPageSize));
   const start = (inventoryPage - 1) * inventoryPageSize;
-  const pageItems = filteredItems.slice(start, start + inventoryPageSize);
+  const pageItems = inventoryItems;
   inventoryGrid.replaceChildren();
   pageItems.forEach((item, index) => {
     const cardWrap = document.createElement("div");
@@ -93,7 +99,9 @@ function renderInventory() {
     copy.append(stock);
     card.append(copy);
     cardWrap.append(card);
-    if (Number(item.quantity) > 0 && item.price !== null && item.price !== undefined && item.price !== "" && item.isAvailableOnline !== false) {
+    if (Number.isInteger(Number(item.quantity)) && Number(item.quantity) > 0 &&
+        Number.isFinite(Number(item.price)) && Number(item.price) >= 0.5 &&
+        item.isAvailableOnline === true) {
       const addButton = document.createElement("button");
       addButton.type = "button";
       addButton.className = "inventory-add-button";
@@ -114,51 +122,89 @@ function renderInventory() {
   let emptyMessage = "";
   if (inventoryLoadState === "loading") inventoryResultsCount.textContent = "Loading inventory…";
   else if (inventoryLoadState === "error") { inventoryResultsCount.textContent = "Inventory could not be loaded."; emptyMessage = "Check the Supabase connection and database permissions."; }
-  else if (!inventoryItems.length) { inventoryResultsCount.textContent = "0 records"; emptyMessage = "No inventory has been added yet."; }
-  else if (!filteredItems.length) { inventoryResultsCount.textContent = "0 records found"; emptyMessage = query ? `No records match “${inventorySearch.value.trim()}”.` : "No records match this filter."; }
-  else inventoryResultsCount.textContent = `Showing ${start + 1}-${Math.min(start + inventoryPageSize, filteredItems.length)} of ${filteredItems.length} records`;
+  else if (!inventoryTotalCount) {
+    inventoryResultsCount.textContent = query || inventoryFilter.value !== "all" ? "0 records found" : "0 records";
+    emptyMessage = query
+      ? `No records match “${inventorySearch.value.trim()}”.`
+      : inventoryFilter.value !== "all"
+      ? "No records match this filter."
+      : "No inventory has been added yet.";
+  }
+  else inventoryResultsCount.textContent = `Showing ${start + 1}-${Math.min(start + pageItems.length, inventoryTotalCount)} of ${inventoryTotalCount} records`;
   inventoryEmptyState.textContent = emptyMessage;
   inventoryEmptyState.hidden = !emptyMessage;
   inventoryPageStatus.textContent = `Page ${inventoryPage} of ${pageCount}`;
-  previousInventoryPage.disabled = inventoryPage === 1 || !filteredItems.length;
-  nextInventoryPage.disabled = inventoryPage === pageCount || !filteredItems.length;
+  previousInventoryPage.disabled = inventoryPage === 1 || !inventoryTotalCount;
+  nextInventoryPage.disabled = inventoryPage === pageCount || !inventoryTotalCount;
 }
 
-function setInventorySearch(query) { inventorySearch.value = query; headerSearchInput.value = query; inventoryPage = 1; renderInventory(); }
+function setInventorySearch(query) {
+  inventorySearch.value = query;
+  if (headerSearchInput) headerSearchInput.value = query;
+  inventoryPage = 1;
+  renderInventory();
+  clearTimeout(inventorySearchTimer);
+  inventorySearchTimer = setTimeout(loadInventory, 250);
+}
 inventorySearch.value = new URLSearchParams(window.location.search).get("q") || "";
-headerSearchInput.value = inventorySearch.value;
+if (headerSearchInput) headerSearchInput.value = inventorySearch.value;
 inventorySearch.addEventListener("input", () => setInventorySearch(inventorySearch.value));
-headerSearchInput.addEventListener("input", () => setInventorySearch(headerSearchInput.value));
-inventoryFilter.addEventListener("change", () => { inventoryPage = 1; renderInventory(); });
-inventorySort.addEventListener("change", () => { inventorySortDirection = inventorySort.value === "title" ? "asc" : "desc"; inventoryPage = 1; renderInventory(); });
-sortAscendingButton.addEventListener("click", () => { inventorySortDirection = "asc"; inventoryPage = 1; renderInventory(); });
-sortDescendingButton.addEventListener("click", () => { inventorySortDirection = "desc"; inventoryPage = 1; renderInventory(); });
-previousInventoryPage.addEventListener("click", () => { inventoryPage--; renderInventory(); });
-nextInventoryPage.addEventListener("click", () => { inventoryPage++; renderInventory(); });
+headerSearchInput?.addEventListener("input", () => setInventorySearch(headerSearchInput.value));
+inventoryFilter.addEventListener("change", () => { inventoryPage = 1; loadInventory(); });
+inventorySort.addEventListener("change", () => { inventorySortDirection = inventorySort.value === "title" ? "asc" : "desc"; inventoryPage = 1; loadInventory(); });
+sortAscendingButton.addEventListener("click", () => { inventorySortDirection = "asc"; inventoryPage = 1; loadInventory(); });
+sortDescendingButton.addEventListener("click", () => { inventorySortDirection = "desc"; inventoryPage = 1; loadInventory(); });
+previousInventoryPage.addEventListener("click", () => { inventoryPage--; loadInventory(); });
+nextInventoryPage.addEventListener("click", () => { inventoryPage++; loadInventory(); });
 refreshInventoryButton.addEventListener("click", loadInventory);
 
 async function loadInventory() {
+  const requestId = ++inventoryRequestId;
   refreshInventoryButton.disabled = true;
   refreshInventoryButton.textContent = "Refreshing…";
   inventoryLoadState = "loading";
   renderInventory();
   try {
-    const { data, error } = await window.supabaseClient.from("inventory_items").select("*").order("row_order", { ascending: true }).order("created_at", { ascending: false });
+    const searchTerm = inventorySearch.value.trim().replace(/[%_*(),.\\"]/g, " ").replace(/\s+/g, " ").slice(0, 100);
+    let request = window.supabaseClient.from("inventory_items")
+      .select("id,title,artist,image_url,cover_color,featured,date_added,created_at,row_order,price,quantity,reserved_quantity,format,condition,is_available_online", { count: "exact" });
+    if (searchTerm) {
+      request = request.or(`title.ilike.%${searchTerm}%,artist.ilike.%${searchTerm}%`);
+    }
+    if (inventoryFilter.value === "featured") request = request.eq("featured", true);
+    const sortColumn = inventorySort.value === "title" ? "title" : "date_added";
+    request = request
+      .order(sortColumn, { ascending: inventorySortDirection === "asc", nullsFirst: false })
+      .order("row_order", { ascending: true })
+      .order("created_at", { ascending: false })
+      .range((inventoryPage - 1) * inventoryPageSize, inventoryPage * inventoryPageSize - 1);
+    const { data, error, count } = await request;
     if (error) throw error;
+    if (requestId !== inventoryRequestId) return;
+    inventoryTotalCount = count ?? data?.length ?? 0;
+    const lastPage = Math.max(1, Math.ceil(inventoryTotalCount / inventoryPageSize));
+    if (inventoryPage > lastPage) {
+      inventoryPage = lastPage;
+      return loadInventory();
+    }
     inventoryItems = (data || []).map((row, index) => ({
-      id: row.id, description: row.description || "",
-      title: row.title, artist: row.artist, imageUrl: row.image_url || "", coverColor: row.cover_color || sampleRecords[index % 4],
-      featured: !!row.featured, dateAdded: row.date_added || row.created_at, rowOrder: row.row_order ?? index,
-      price: row.price, quantity: row.quantity ?? 0, format: row.format || "", condition: row.condition || "",
-      isAvailableOnline: row.is_available_online !== false
+      id: row.id,
+      title: row.title, artist: row.artist, imageUrl: getInventoryImageUrl(row.image_url), coverColor: row.cover_color || sampleRecords[index % 4],
+      featured: !!row.featured,
+      price: row.price,
+      quantity: Math.max(0, Number(row.quantity ?? 0) - Number(row.reserved_quantity ?? 0)),
+      format: row.format || "", condition: row.condition || "",
+      isAvailableOnline: row.is_available_online === true
     }));
     inventoryLoadState = "loaded";
-    inventoryPage = 1;
   } catch (error) {
+    if (requestId !== inventoryRequestId) return;
     console.error("Could not load Supabase inventory:", error);
     inventoryItems = [];
+    inventoryTotalCount = 0;
     inventoryLoadState = "error";
   } finally {
+    if (requestId !== inventoryRequestId) return;
     inventoryImageBridgeStatus.hidden = true;
     refreshInventoryButton.disabled = false;
     refreshInventoryButton.textContent = "Refresh inventory";

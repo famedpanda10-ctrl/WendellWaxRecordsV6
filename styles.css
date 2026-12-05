@@ -82,3 +82,7 @@
 .site-header .menu-toggle[aria-expanded="true"]::before{top:50%;transform:translate(-50%,-50%) rotate(45deg)}
 .site-header .menu-toggle[aria-expanded="true"]::after{bottom:auto;top:50%;transform:translate(-50%,-50%) rotate(-45deg)}
 .site-header .menu-toggle[aria-expanded="true"] span:first-child{opacity:0}
+.site-header .menu-toggle::before,.site-header .menu-toggle::after,.site-header .menu-toggle span{transition:top .24s ease,bottom .24s ease,transform .24s ease,opacity .18s ease}
+.site-header .menu-toggle[aria-expanded="true"]{transform:rotate(360deg)}
+.site-header .menu-toggle{transition:transform .45s cubic-bezier(.2,.8,.2,1),box-shadow .18s}
+@media(prefers-reduced-motion:reduce){.site-header .menu-toggle,.site-header .menu-toggle::before,.site-header .menu-toggle::after,.site-header .menu-toggle span{transition:none}}

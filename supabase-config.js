@@ -1,7 +1,7 @@
-// Supabase project connection. The publishable key is intended for browser use.
-// Keep database access protected with the Row Level Security policies in SUPABASE-SETUP.md.
-window.SUPABASE_URL = 'https://pofvhvdawtvewjrjsjhf.supabase.co';
-window.SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_fnw3sIiOrJndOSvimFdRLw_TOHFnmVl';
+// Replace both placeholders with the URL and publishable key from the new Supabase project.
+// The publishable key is intended for browser use; protect data with Row Level Security.
+window.SUPABASE_URL = 'https://YOUR_PROJECT_REF.supabase.co';
+window.SUPABASE_PUBLISHABLE_KEY = 'YOUR_SUPABASE_PUBLISHABLE_KEY';
 window.supabaseClient = window.supabase.createClient(
   window.SUPABASE_URL,
   window.SUPABASE_PUBLISHABLE_KEY

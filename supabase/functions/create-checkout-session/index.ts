@@ -65,7 +65,7 @@ Deno.serve(async (req: Request) => {
     const siteUrl =
       configuredSiteUrl?.replace(/\/+$/, "") ||
       refererSiteUrl ||
-      "https://famedpanda10-ctrl.github.io/WendellWaxRecordsV4";
+      "https://famedpanda10-ctrl.github.io/WendellWaxRecordsV6";
 
     if (
       !supabaseUrl ||

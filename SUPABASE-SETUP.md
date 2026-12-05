@@ -1,6 +1,6 @@
 # Wendell Wax Records — Supabase setup
 
-The website is configured to use this project's Supabase URL and browser-safe publishable key in `supabase-config.js`. The publishable key is not a secret; database and storage security must be enforced by the policies below.
+Before using Supabase features, replace `YOUR_PROJECT_REF` and `YOUR_SUPABASE_PUBLISHABLE_KEY` in `supabase-config.js` with the project URL and publishable key from your new Supabase project. The publishable key is intended for browser use; database and storage security must be enforced by the policies below.
 
 ## 1. Create the administrator account
 

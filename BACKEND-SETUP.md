@@ -48,9 +48,9 @@ Required secrets for Supabase Edge Functions:
 
 - `STRIPE_SECRET_KEY` — Stripe test secret key initially.
 - `STRIPE_WEBHOOK_SECRET` — signing secret for the webhook endpoint.
-- `SUPABASE_URL` — `https://pofvhvdawtvewjrjsjhf.supabase.co`
+- `SUPABASE_URL` — `https://YOUR_PROJECT_REF.supabase.co`
 - `SUPABASE_SERVICE_ROLE_KEY` — Supabase service-role key. Store only as an Edge Function secret. Never put it in frontend files, GitHub, or this ZIP.
-- `SITE_URL` — the exact public website origin, for example `https://famedpanda10-ctrl.github.io/WendellWaxRecordsV4` (no trailing slash).
+- `SITE_URL` — the exact public website origin, for example `https://YOUR-GITHUB-USERNAME.github.io/YOUR-REPOSITORY` (no trailing slash).
 
 Set secrets in Supabase Dashboard → Edge Functions → Secrets, or use the Supabase CLI:
 
@@ -68,7 +68,7 @@ Install and log in to the Supabase CLI, then from the project root run:
 
 ```bash
 supabase login
-supabase link --project-ref pofvhvdawtvewjrjsjhf
+supabase link --project-ref YOUR_PROJECT_REF
 supabase functions deploy create-checkout-session
 supabase functions deploy stripe-webhook --no-verify-jwt
 ```
@@ -79,7 +79,7 @@ The checkout function is configured with `verify_jwt = false` in `supabase/confi
 
 In Stripe Dashboard → Developers → Webhooks, add this endpoint:
 
-`https://pofvhvdawtvewjrjsjhf.supabase.co/functions/v1/stripe-webhook`
+`https://YOUR_PROJECT_REF.supabase.co/functions/v1/stripe-webhook`
 
 Subscribe to these events:
 
@@ -135,7 +135,7 @@ Store-owner policies use the UID you replace in the migration. Customer wishlist
 ## Security reminders
 
 - Never commit a Supabase service-role key or Stripe secret key.
-- The existing `sb_publishable_...` key in `supabase-config.js` is intended for browser use; keep write permissions protected by RLS.
+- The publishable key in `supabase-config.js` is intended for browser use; keep write permissions protected by RLS.
 - Do not enable unrestricted public account registration unless the frontend and account policies are ready.
 - Public storage buckets mean uploaded audio and images can be downloaded by anyone. Upload only content the store has rights to publish.
 

@@ -36,6 +36,46 @@ function safePhoto(value) {
   }
 }
 
+const notificationPageSize = 20;
+let notificationPage = 0;
+
+async function loadNotifications(page, version = accountVersion) {
+  const previous = account("account-notification-prev");
+  const next = account("account-notification-next");
+  const label = account("account-notification-page");
+  const list = account("account-notification-list");
+  previous.disabled = true;
+  next.disabled = true;
+  try {
+    const start = page * notificationPageSize;
+    const { data, count, error } = await accountDb.from("wishlist_notifications")
+      .select("record_label,created_at,read_at", { count: "exact" })
+      .order("created_at", { ascending: false }).order("id", { ascending: false })
+      .range(start, start + notificationPageSize - 1);
+    if (version !== accountVersion) return;
+    if (error) throw error;
+    const pages = Math.max(1, Math.ceil((count ?? 0) / notificationPageSize));
+    if (page >= pages) return loadNotifications(pages - 1, version);
+    notificationPage = page;
+    list.replaceChildren();
+    for (const notice of data || []) {
+      const row = document.createElement("li");
+      row.textContent = `${notice.read_at ? "" : "Unread · "}${new Date(notice.created_at).toLocaleDateString()}: ${notice.record_label} became available online.`;
+      list.append(row);
+    }
+    label.textContent = count ? `Page ${page + 1} of ${pages}` : "No notifications yet.";
+    account("account-notification-pages").hidden = false;
+    previous.disabled = page === 0;
+    next.disabled = page + 1 >= pages;
+  } catch {
+    if (version !== accountVersion) return;
+    label.textContent = "Notification history could not be loaded.";
+    account("account-notification-pages").hidden = false;
+    previous.disabled = notificationPage === 0;
+    next.disabled = false;
+  }
+}
+
 async function renderAccount(session, recovery = false) {
   const version = ++accountVersion;
   activeAccountSession = session;
@@ -46,9 +86,20 @@ async function renderAccount(session, recovery = false) {
   account("account-identity").textContent = session?.user.email || "";
   account("account-wishlist-summary").textContent = "";
   account("account-notification-list").replaceChildren();
+  account("account-notification-pages").hidden = true;
+  notificationPage = 0;
   account("account-notification-count").textContent = "";
   account("account-mark-read").hidden = true;
-  if (!session || recovery) return;
+  if (!session || recovery) {
+    account("account-settings-form").reset();
+    account("account-name").textContent = "Profile";
+    account("account-created").textContent = "";
+    account("account-recent-list").replaceChildren();
+    const picture = account("account-picture");
+    picture.removeAttribute("src");
+    picture.hidden = true;
+    return;
+  }
 
   const metadata = session.user.user_metadata || {};
   account("account-name").textContent = metadata.display_name || "Profile";
@@ -102,24 +153,18 @@ async function renderAccount(session, recovery = false) {
       location.replace(target);
       return;
     }
-    const { data } = await accountDb.rpc("wishlist_page");
-    if (version !== accountVersion || !data?.entries) return;
-    const notices = await accountDb.from("wishlist_notifications").select("record_label,created_at,read_at")
-      .order("created_at", { ascending: false }).limit(20);
-    if (version !== accountVersion || !data?.entries) return;
-    account("account-wishlist-summary").textContent = `${data.total} saved records · ${data.available} with available matches · ${data.collected} collected`;
-    const list = account("account-notification-list");
-    const { count, error: countError } = await accountDb.from("wishlist_notifications")
-      .select("id", { count: "exact", head: true }).is("read_at", null);
+    const [{ data }, unread] = await Promise.all([
+      accountDb.rpc("wishlist_page"),
+      accountDb.from("wishlist_notifications").select("id", { count: "exact", head: true }).is("read_at", null),
+      loadNotifications(0, version)
+    ]);
     if (version !== accountVersion) return;
-    account("account-notification-count").textContent = countError
-      ? "Unread count unavailable." : `${count ?? 0} unread notifications`;
-    account("account-mark-read").hidden = countError || !count;
-    for (const notice of notices.data || []) {
-      const row = document.createElement("li");
-      row.textContent = `${notice.read_at ? "" : "Unread · "}${new Date(notice.created_at).toLocaleDateString()}: ${notice.record_label} became available online.`;
-      list.append(row);
+    if (data?.entries) {
+      account("account-wishlist-summary").textContent = `${data.total} saved records · ${data.available} with available matches · ${data.collected} collected`;
     }
+    account("account-notification-count").textContent = unread.error
+      ? "Unread count unavailable." : `${unread.count ?? 0} unread notifications`;
+    account("account-mark-read").hidden = Boolean(unread.error || !unread.count);
   } catch {
     if (version === accountVersion) {
       accountStatus.textContent = "Your wishlist could not be updated. You can retry the sync.";
@@ -175,6 +220,8 @@ if (!accountDb?.auth) {
       accountStatus.textContent = data.session ? "Account created." : "Check your email for the confirmation link.";
     });
   });
+  account("account-notification-prev").addEventListener("click", () => loadNotifications(notificationPage - 1));
+  account("account-notification-next").addEventListener("click", () => loadNotifications(notificationPage + 1));
   account("account-mark-read").addEventListener("click", event => {
     const session = activeAccountSession;
     if (!session) return;
@@ -233,6 +280,9 @@ if (!accountDb?.auth) {
   });
   accountDb.auth.onAuthStateChange((event, session) => {
     setTimeout(async () => {
+      if (!session && activeAccountSession && event === "SIGNED_OUT" && accountStatus.textContent !== "Working…") {
+        accountStatus.textContent = "Your session ended. Sign in again to open your account.";
+      }
       const recovery = event === "PASSWORD_RECOVERY" || (event === "INITIAL_SESSION" && recoveryRequested);
       await renderAccount(session, recovery);
       if (recovery) {

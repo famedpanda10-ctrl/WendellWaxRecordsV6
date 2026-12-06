@@ -1,4 +1,4 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex, nofollow"><meta name="description" content="Private store management tools for Wendell Wax Records."><title>Admin — Wendell Wax Records</title><link rel="icon" href="favicon.webp"><link rel="stylesheet" href="styles.css"><link rel="stylesheet" href="commerce.css"><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script><script src="supabase-config.js" defer></script><script src="site.js" defer></script><script src="admin.js" defer></script><script src="script.js" defer></script></head><body class="commerce-page">
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex, nofollow"><meta name="description" content="Private store management tools for Wendell Wax Records."><title>Admin — Wendell Wax Records</title><link rel="icon" href="favicon.webp"><link rel="stylesheet" href="styles.css"><link rel="stylesheet" href="commerce.css"><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script><script src="supabase-config.js" defer></script><script src="site.js" defer></script><script src="content.js" defer></script><script src="admin.js" defer></script><script src="admin-content.js" defer></script><script src="script.js" defer></script></head><body class="commerce-page">
   <a class="skip-link" href="#main-content">Skip to content</a><div class="topline"><span>WENDELL, NORTH CAROLINA</span><span>THE WORLD’S ONLY DOG-OWNED AUDIO BOUTIQUE</span><span>3 N MAIN STREET</span></div>
   <header class="site-header">
     <a class="brand" href="index.html" aria-label="Wendell Wax Records home"><img class="brand-logo" src="assets/wwr-logo-small.webp" width="160" height="160" alt="Wendell Wax Records logo"><span>WENDELL WAX <b>RECORDS</b></span></a>
@@ -10,7 +10,7 @@
   <section class="admin-panel" id="login-panel"><h2>Administrator sign in</h2><p class="admin-note">Sign in with the store administrator account.</p><form id="login-form" class="admin-form"><label>Email<input id="login-email" type="email" autocomplete="username" required></label><label>Password<input id="login-password" type="password" autocomplete="current-password" required></label><div class="wide"><button class="admin-button" type="submit">Sign in</button></div></form><p class="admin-status" id="login-status" role="status"></p></section>
   <section id="manager-panel" class="admin-hidden">
     <p class="admin-status" id="admin-status" role="status"></p>
-    <div class="admin-section-tabs"><button class="admin-button secondary" type="button" data-section="overview">Overview</button><button class="admin-button active" data-section="inventory">Manage inventory</button><button class="admin-button secondary" data-section="music">Manage music</button><button class="admin-button secondary" id="sign-out">Sign out</button></div>
+    <div class="admin-section-tabs"><button class="admin-button secondary" type="button" data-section="overview">Overview</button><button class="admin-button active" data-section="inventory">Manage inventory</button><button class="admin-button secondary" data-section="music">Manage music</button><button class="admin-button secondary" type="button" data-section="content">Website content</button><button class="admin-button secondary" id="sign-out">Sign out</button></div>
     <section class="admin-panel admin-hidden" id="overview-manager" aria-labelledby="overview-title">
       <h2 id="overview-title">Store overview</h2>
       <label for="overview-days">Order reporting period</label>
@@ -46,11 +46,39 @@
       <ul id="inventory-import-rows"></ul>
       <button class="admin-button" id="inventory-import-confirm" type="button" disabled>Import new records</button>
     </details>
-    <details class="account-panel"><summary>Bulk online availability</summary>
+    <details class="account-panel"><summary>Bulk inventory editing</summary>
       <label>Exact SKUs, one per line<textarea id="inventory-bulk-skus" rows="4" maxlength="2000"></textarea></label>
-      <label>Set online availability<select id="inventory-bulk-online"><option value="false">In-store only</option><option value="true">Available online</option></select></label>
+      <label>Field to change<select id="inventory-bulk-field"><option value="is_available_online">Online availability</option><option value="price">Price</option><option value="genre">Genre</option><option value="format">Format</option><option value="condition">Condition</option></select></label>
+      <label id="inventory-bulk-online-label">Set online availability<select id="inventory-bulk-online"><option value="false">In-store only</option><option value="true">Available online</option></select></label>
+      <label id="inventory-bulk-value-label" hidden>New value<input id="inventory-bulk-value" maxlength="80"></label>
       <button class="admin-button" id="inventory-bulk-apply" type="button">Review and apply</button>
     </details></section>
+    <section class="admin-panel admin-hidden" id="content-manager">
+      <h2>Website content</h2>
+      <p>Save a draft, review it here, then publish it to the website. Unpublishing restores the built-in page content.</p>
+      <label for="content-slot">Section</label>
+      <select id="content-slot"></select>
+      <p id="content-status" role="status"></p>
+      <form id="content-form" class="admin-form">
+        <label data-editor-field="title">Heading<input name="title" maxlength="120"></label>
+        <label class="wide" data-editor-field="body">Text<textarea name="body" maxlength="1500" rows="5"></textarea></label>
+        <label data-editor-field="image">Photo URL<input name="image" maxlength="1800"></label>
+        <label data-editor-field="image_alt">Photo description<input name="image_alt" maxlength="240"></label>
+        <label data-editor-field="link">Link destination<input name="link" maxlength="1800"></label>
+        <label data-editor-field="link_label">Link wording<input name="link_label" maxlength="80"></label>
+        <div class="wide admin-actions">
+          <button class="admin-button" type="submit" disabled>Save draft</button>
+          <button class="admin-button secondary" id="content-publish" type="button" disabled>Publish saved draft</button>
+          <button class="admin-button secondary" id="content-unpublish" type="button" disabled>Unpublish</button>
+        </div>
+      </form>
+      <section class="account-panel" aria-labelledby="content-preview-heading">
+        <h3 id="content-preview-heading">Saved draft preview</h3>
+        <p id="content-preview-title"></p><p id="content-preview-body"></p>
+        <img id="content-preview-image" alt="" width="240" hidden>
+        <p id="content-preview-link"></p>
+      </section>
+    </section>
     <section class="admin-panel admin-hidden" id="music-manager"><h2>Music playlist</h2><form id="music-form" class="admin-form"><input type="hidden" id="track-id"><label>Track title<input id="track-title" required maxlength="120"></label><label>Artist<input id="track-artist" required maxlength="120"></label><label class="wide">Audio file (MP3, M4A, or OGG)<input id="track-file" type="file" accept="audio/mpeg,audio/mp4,audio/ogg,audio/wav,audio/x-wav"></label><label class="wide">Track artwork<input id="track-image" type="file" accept="image/jpeg,image/png,image/webp,image/avif"></label><label>Track order<input id="track-order" type="number" min="0" step="1" value="0"></label><label>Active<select id="track-active"><option value="true">Yes</option><option value="false">No</option></select></label><div class="wide admin-actions"><button class="admin-button" type="submit">Save track</button><button class="admin-button secondary" type="button" id="track-clear">Clear form</button></div></form><p class="admin-note">Upload audio files you own or have permission to stream. Images are limited to 10 MB and audio files to 50 MB.</p><div class="admin-list" id="music-list"></div></section>
   </section>
 </main><footer class="site-footer"><a class="brand footer-brand" href="index.html"><img class="brand-logo" src="assets/wwr-logo-small.webp" width="160" height="160" alt="Wendell Wax Records logo"><span>WENDELL WAX <b>RECORDS</b></span></a><p>AN AUDIO BOUTIQUE<br>DOWNTOWN WENDELL, NORTH CAROLINA</p><nav class="footer-links" aria-label="Footer"><a href="visit.html">Visit the shop</a><a href="wishlist.html">Wishlist</a></nav><div class="footer-right"><span>© <span id="year">2026</span> WENDELL WAX RECORDS</span></div></footer></body></html>

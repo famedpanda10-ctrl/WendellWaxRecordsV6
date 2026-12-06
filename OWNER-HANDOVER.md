@@ -42,6 +42,17 @@ Supabase can go live while Stripe checkout remains off. The checkout switch cont
 
 - Apply migration `202612050006_wishlist_refinement.sql` after `202612050005_intelligent_wishlist.sql` in the intended project's SQL Editor. Verify on an isolated project before publishing. No new environment variables are required.
 - In **Store Manager → Overview**, search grouped wishlist demand, pick a date range and export the returned aggregates. Waiting counts reflect the latest recorded match checks.
-- In **Manage inventory**, preview a CSV before importing new listings. Import accepts 1–100 rows, requires a title, rejects duplicate SKUs and defaults new listings to in-store only unless the file explicitly sets online availability. Bulk availability uses 1–50 exact SKUs and requires confirmation.
+- In **Manage inventory**, preview a CSV before importing new listings. Import accepts 1–100 rows, requires a title, rejects duplicate SKUs and defaults new listings to in-store only unless the file explicitly sets online availability. Bulk editing uses 1–50 exact SKUs and requires confirmation. Choose online availability, price, genre, format, or condition. Quantity and reservations are outside this workflow.
 - Add up to six additional HTTPS image URLs while editing a product. The first image and upload flow continue to use the existing cover field. The **Inventory change history** shows the most recent 30 recorded changes to price, stock, reservations or online availability after the migration.
 - Keep scheduled notifications and online checkout off until the integrations are approved. See [Supabase setup](SUPABASE-SETUP.md) for the scheduler command and activation checks.
+
+## Manage published website sections
+
+1. In Store Manager, open **Website content** and choose a section.
+2. Enter the copy and, where available, a link or an HTTPS image URL and image description.
+3. Select **Save draft** and review the preview. Your visitors continue seeing the current content.
+4. Select **Publish saved draft** and check the public page. Select **Unpublish** to restore the built-in content.
+
+Sections include homepage introduction, announcement, featured record, promotion, Ziggy’s Picks, Ziggy Loves, Parody Covers, After Party, owner biography excerpts, store photo, hours, contact, and a social link. The editorial panels highlight one item per section. Existing gallery libraries and event lists still have their own workflows.
+
+Before activation, apply the migrations listed in [Supabase setup](SUPABASE-SETUP.md) to an isolated project, then test owner and customer permissions and the publish workflow. Keep email delivery, scheduled jobs, checkout, Stripe, Fourthwall and Printify on hold until separately authorized.

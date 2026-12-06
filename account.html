@@ -53,7 +53,12 @@
       <section id="account-orders" class="account-panel"><h2>Orders</h2><p>Online order history will be available when order tracking is connected.</p></section>
       <section id="account-notifications" class="account-panel"><h2>Notification preferences</h2>
         <label><input type="checkbox" id="account-notify" form="account-settings-form"> Enable wishlist notifications</label>
-        <p id="account-notification-count" role="status"></p><button class="record-action" id="account-mark-read" type="button" hidden>Mark all as read</button><ul id="account-notification-list"></ul><p>Email notifications are not enabled yet.</p>
+        <p id="account-notification-count" role="status"></p><button class="record-action" id="account-mark-read" type="button" hidden>Mark all as read</button><ul id="account-notification-list"></ul>
+        <div id="account-notification-pages" hidden>
+          <button class="record-action" id="account-notification-prev" type="button">Previous notifications</button>
+          <span id="account-notification-page" role="status"></span>
+          <button class="record-action" id="account-notification-next" type="button">Next notifications</button>
+        </div><p>Email notifications are not enabled yet.</p>
       </section>
       <section id="account-settings" class="account-panel"><h2>Account settings</h2>
         <form id="account-settings-form">

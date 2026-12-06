@@ -38,8 +38,9 @@
     }
   </script>
   <link rel="icon" href="favicon.webp" type="image/webp">
+  <link rel="preload" href="assets/fonts/fraunces-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" as="image" imagesrcset="assets/ziggy-newspaper-small.webp 640w, assets/ziggy-newspaper.webp 1249w" imagesizes="(max-width: 740px) 86vw, 43vw">
   <link rel="stylesheet" href="styles.css">
-  <link rel="stylesheet" href="home.css?v=matched-sections">
 </head>
 <body class="home-page">
   <a class="skip-link" href="#top">Skip to content</a>
@@ -51,10 +52,10 @@
   </header>
   <main id="top" tabindex="-1">
     <section class="home-hero section-pad" aria-labelledby="home-title">
-      <div class="home-intro">
+      <div class="home-intro" data-store-content="home">
         <p class="home-kicker">Independent record shop · Wendell, NC</p>
         <h1 id="home-title">Wendell Wax <em>Records.</em></h1>
-        <p class="home-description">New and used records, tapes, CDs, and hi-fi gear at the world’s only dog-owned audio boutique.</p>
+        <p class="home-description" data-content-field="body">New and used records, tapes, CDs, and hi-fi gear at the world’s only dog-owned audio boutique.</p>
         <div class="home-actions">
           <a class="home-primary" href="inventory.html">Browse inventory <span aria-hidden="true">↗</span></a>
           <a class="home-secondary" href="#visit">Plan a visit <span aria-hidden="true">↓</span></a>
@@ -68,6 +69,11 @@
       </figure>
     </section>
 
+    <section class="section-pad store-announcement" data-store-content="announcement" aria-label="Store announcement" hidden>
+      <h2 data-content-field="title" hidden>Store announcement</h2>
+      <p data-content-field="body" hidden></p>
+      <a class="text-link" data-content-field="link" hidden>Learn more</a>
+    </section>
     <section id="finds" class="finds-section section-pad" aria-labelledby="finds-title">
       <div class="home-section-heading">
         <h2 id="finds-title">In the shop</h2>
@@ -78,7 +84,7 @@
         <article class="find-card find-formats"><div aria-hidden="true" class="find-art formats-art"><div class="cassette cassette-back"></div><div class="cd-shape"></div><div class="cassette cassette-front"><span>PLAY</span></div><b class="asterisk">✳</b></div><div class="find-label"><h3>CDs, tapes &amp; more</h3><p>Compact discs, cassettes, box sets, and other formats.</p></div></article>
         <article class="find-card find-gear"><div aria-hidden="true" class="find-art gear-art"><div class="speaker speaker-a"><i></i></div><div class="amp-shape"><span>STEREO</span><i></i><i></i></div><div class="speaker speaker-b"><i></i></div><b class="asterisk">✳</b></div><div class="find-label"><h3>Audio &amp; oddities</h3><p>Audio equipment, music books, posters, and collectibles.</p></div></article>
       </div>
-      
+
     </section>
 
     <section class="home-discover section-pad" aria-labelledby="discover-title">
@@ -88,19 +94,19 @@
       <div class="finds-grid">
         <a class="home-story" href="after-party.html">
           <div class="home-story-art">
-            <img src="assets/animals-after-party-small.webp" alt="" width="1536" height="1024" loading="lazy">
+            <img src="assets/animals-after-party-home.webp" alt="" width="450" height="300" loading="lazy" fetchpriority="low" decoding="async">
           </div>
           <div class="home-story-copy"><span class="home-kicker">Listening party</span><h3>Pink Floyd’s <i>Animals</i></h3><span>Event details ↗</span></div>
         </a>
         <a class="home-story" href="ziggy-recommends.html">
           <div class="home-story-art">
-            <img src="assets/people/ziggy-small.webp" alt="" width="825" height="1100" loading="lazy">
+            <img src="assets/people/ziggy-home.webp" alt="" width="360" height="480" loading="lazy" fetchpriority="low" decoding="async">
           </div>
           <div class="home-story-copy"><span class="home-kicker">Staff picks</span><h3>Ziggy recommends</h3><span>Explore the records ↗</span></div>
         </a>
         <a class="home-story" href="parody-covers.html">
           <div class="home-story-art">
-            <img src="assets/parodies/ziggy-stardog-yellow-small.webp" alt="" loading="lazy">
+            <img src="assets/parodies/ziggy-stardog-yellow-home.webp" alt="" width="400" height="400" loading="lazy" fetchpriority="low" decoding="async">
           </div>
           <div class="home-story-copy"><span class="home-kicker">Cover art</span><h3>Parody album covers</h3><span>Browse the gallery ↗</span></div>
         </a>
@@ -130,16 +136,27 @@
           <a class="home-secondary" href="tel:+1-984-256-2880">984-256-2880</a>
         </div>
       </div>
-      <div class="home-hours">
+      <div class="home-hours" data-store-content="hours">
         <h3>Limited hours until 2027</h3>
-        <p>Friday through Sunday<br>11–7ish</p>
+        <p data-content-field="body">Friday through Sunday<br>11–7ish</p>
       </div>
     </section>
-    
+
+
+    <section class="section-pad store-content-panel" data-store-content="featured" hidden aria-label="Featured record">
+      <div><h2 data-content-field="title" hidden>Featured record</h2><p data-content-field="body" hidden></p>
+      <a class="button button-teal" data-content-field="link" hidden>Learn more</a></div>
+      <img data-content-field="image" alt="" width="480" height="360" loading="lazy" hidden>
+    </section>
+    <section class="section-pad store-content-panel" data-store-content="promotion" hidden aria-label="Store promotion">
+      <div><h2 data-content-field="title" hidden>Store promotion</h2><p data-content-field="body" hidden></p>
+      <a class="button button-teal" data-content-field="link" hidden>Learn more</a></div>
+      <img data-content-field="image" alt="" width="480" height="360" loading="lazy" hidden>
+    </section>
   </main>
   <footer class="site-footer"><a class="brand footer-brand" href="index.html"><img class="brand-logo" src="assets/wwr-logo-small.webp" width="160" height="160" alt="Wendell Wax Records logo"><span>WENDELL WAX <b>RECORDS</b></span></a><p>AN AUDIO BOUTIQUE<br>DOWNTOWN WENDELL, NORTH CAROLINA</p><nav class="footer-links" aria-label="Footer"><a href="visit.html">Visit the shop</a><a href="wishlist.html">Wishlist</a></nav><div class="footer-right"><a href="https://www.instagram.com/wendell.wax.records/">Instagram</a> <a href="https://youtube.com/@wendell.wax.records">YouTube</a><span>© <span id="year">2026</span> WENDELL WAX RECORDS</span></div></footer>
   <script src="script.js" defer></script>
-<script src="supabase-config.js" defer></script><script src="site.js" defer></script><script src="music.js" defer></script></body>
+<script src="supabase-config.js" defer></script><script src="content.js" defer></script><script src="site.js" defer></script><script src="music.js" defer></script></body>
 
 
 </html>

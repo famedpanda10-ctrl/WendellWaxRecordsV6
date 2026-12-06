@@ -52,3 +52,22 @@ Local mobile Lighthouse 12.8.2 against the homepage, with the same headless Chro
 | Transferred | 468 KiB | 469 KiB |
 
 No field INP was collected. Hosted authentication, scheduling and external integrations require separate verification.
+
+## Homepage performance and owner content
+
+Lighthouse 12.8.2 ran against the homepage on a local static server with headless Chromium and default mobile throttling. Baseline was `80ad715`. Lighthouse identified the hero photograph as the LCP element. The trace showed late image discovery and a longer element-render delay. The revised page preloads the responsive hero, reduces font payloads, consolidates homepage CSS, and loads smaller editorial images. An AVIF trial transferred fewer bytes but produced slower LCP in both runs, so the hero uses WebP.
+
+| Measurement | Baseline 1 | Baseline 2 | Revised 1 | Revised 2 |
+|---|---:|---:|---:|---:|
+| Performance | 86 | 87 | 96 | 95 |
+| Accessibility | 100 | 100 | 100 | 100 |
+| Best Practices | 100 | 100 | 100 | 100 |
+| SEO | 100 | 100 | 100 | 100 |
+| Largest Contentful Paint | 3.6 s | 3.5 s | 2.6 s | 2.7 s |
+| Cumulative Layout Shift | 0 | 0 | 0 | 0 |
+| Total Blocking Time | 0 ms | 0 ms | 0 ms | 0 ms |
+| Transfer | 469 KiB | 469 KiB | 371 KiB | 371 KiB |
+
+These measurements are laboratory results for the homepage. The mobile performance score meets the target in both runs. LCP remains 0.1–0.2 seconds above the target. Field INP and live service latency require real traffic or a connected test deployment.
+
+Browser fixtures cover public content rendering, unsafe URL rejection, static fallback and notification history paging. PGlite exercises owner permissions and draft isolation, plus a wishlist page query after inserting 2,000 unrelated inventory listings. That query completed in about 204 ms in one local run. Real inventory distribution, worker throughput, and concurrent usage require measurement in an isolated Supabase project before enabling a scheduler.

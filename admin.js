@@ -165,6 +165,7 @@ async function checkSession() {
     message(error.message || 'Could not verify the administrator session.', $('login-status'));
     loginPanel.classList.remove('admin-hidden');
     managerPanel.classList.add('admin-hidden');
+    managerPanel.dispatchEvent(new Event("manager-session-ended"));
     return;
   }
   const access = session ? await db.rpc('is_store_manager') : { data: false };
@@ -176,6 +177,7 @@ async function checkSession() {
     message(access.error ? 'Owner access could not be verified. Confirm the Store Manager migration is installed.' : 'This account does not have Store Manager access.', $('login-status'));
   }
   if (!allowed) {
+    managerPanel.dispatchEvent(new Event("manager-session-ended"));
     overviewRequest++;
     demandRequest++;
     demandRows = [];
@@ -499,23 +501,48 @@ $('inventory-import-confirm').addEventListener('click', async event => {
     control.disabled = !importRows.length;
   }
 });
+$('inventory-bulk-field').addEventListener('change', event => {
+  const online = event.target.value === 'is_available_online';
+  $('inventory-bulk-online-label').hidden = !online;
+  $('inventory-bulk-value-label').hidden = online;
+  $('inventory-bulk-value').value = '';
+});
 $('inventory-bulk-apply').addEventListener('click', async event => {
   const skus = [...new Set($('inventory-bulk-skus').value.split(/\r?\n/).map(value => value.trim()).filter(Boolean))];
   if (!skus.length || skus.length > 50 || skus.some(sku => sku.length > 80)) {
     message('Enter 1 to 50 exact SKUs, one per line.');
     return;
   }
-  const online = $('inventory-bulk-online').value === 'true';
-  if (!confirm(`Set inventory matching these ${skus.length} exact SKUs to ${online ? 'available online' : 'in-store only'}?`)) return;
+  const fieldControl = $('inventory-bulk-field');
+  const field = fieldControl.value;
+  if (!['is_available_online', 'price', 'genre', 'format', 'condition'].includes(field)) return;
+  const label = fieldControl.selectedOptions[0].text;
+  let value = $('inventory-bulk-value').value.trim();
+  let displayed = value;
+  if (field === 'is_available_online') {
+    value = $('inventory-bulk-online').value === 'true';
+    displayed = value ? 'Available online' : 'In-store only';
+  } else if (field === 'price') {
+    if (!/^\d{1,6}(?:\.\d{1,2})?$/.test(value)) {
+      message('Enter a price between $0 and $999,999.99, with up to two decimal places.');
+      return;
+    }
+    value = Number(value);
+    displayed = `$${value.toFixed(2)}`;
+  } else if (!value || value.length > 80) {
+    message('Enter a value up to 80 characters.');
+    return;
+  }
+  if (!confirm(`Set ${label.toLowerCase()} to “${displayed}” for listings matching these ${skus.length} exact SKUs?`)) return;
   const control = event.currentTarget;
   control.disabled = true;
   try {
-    const { data, error } = await db.from('inventory_items').update({is_available_online: online}).in('sku', skus).select('sku');
+    const { data, error } = await db.from('inventory_items').update({ [field]: value }).in('sku', skus).select('sku');
     if (error) throw error;
-    message(`Updated ${data.length} listings. ${skus.length - data.length} SKUs were not matched.`);
+    message(`Updated ${data.length} listings. ${skus.length - new Set(data.map(row => row.sku)).size} SKUs were not matched.`);
     await refreshLists();
   } catch (error) {
-    message(error.message || 'Bulk availability update failed.');
+    message(error.message || 'Bulk inventory update failed.');
   } finally {
     control.disabled = false;
   }

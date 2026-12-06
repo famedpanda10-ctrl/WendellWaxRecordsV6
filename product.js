@@ -104,7 +104,7 @@ function updateProductMetadata(product) {
 
 function showRecentlyViewed(product) {
   const list = document.querySelector("#recent-records-list");
-  const previous = window.WendellRecords.read("recent").filter(entry => entry.id !== product.id.toLowerCase());
+  const previous = window.WendellRecords.recent().filter(entry => entry.id !== product.id.toLowerCase());
   for (const entry of previous) {
     const row = document.createElement("li");
     const link = document.createElement("a");
@@ -140,10 +140,7 @@ async function loadProduct() {
     }
     loadedProduct = data;
     showRecentlyViewed(data);
-    document.querySelector("#product-guest-save").append(window.WendellRecords.button(data));
-    const account = new URL("account.html", window.location.href);
-    account.searchParams.set("save", productId);
-    document.querySelector("#product-save-link").href = account.href;
+    document.querySelector("#product-wishlist-save").append(window.WendellRecords.button(data));
 
     updateProductMetadata(data);
     document.querySelector("#product-title").textContent = data.title || "Untitled record";

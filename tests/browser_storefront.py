@@ -77,7 +77,7 @@ def navigation_and_gallery(page, base):
     menu.focus()
     page.keyboard.press("Enter")
     expect(page.locator(".menu-toggle")).to_have_attribute("aria-expanded", "true")
-    assert page.locator("#main-nav > a:not(.account-nav-link)").count() == 9
+    assert page.locator("#main-nav > a:not(.account-nav-link, .wishlist-nav-link)").count() == 9
     page.keyboard.press("Escape")
     expect(menu).to_be_focused()
     menu.click()
@@ -108,7 +108,7 @@ def account_navigation(page, base):
     page.goto(base)
     icon = page.locator("#main-nav > .account-nav-link")
     expect(icon).to_have_attribute("href", "account.html")
-    expect(page.locator('#main-nav > a[href="cart.html"] + .account-nav-link')).to_be_visible()
+    expect(page.locator('#main-nav > .wishlist-nav-link + .account-nav-link')).to_be_visible()
 
     fixture = """
       window.supabaseClient = {
@@ -160,12 +160,10 @@ def commerce_and_audio(page, base):
     ))
     page.set_viewport_size({"width": 390, "height": 844})
     page.goto(base + "/inventory.html")
-    page.get_by_role("button", name="Save Fixture record to guest wishlist").click()
-    page.goto(base + "/wishlist.html")
-    expect(page.get_by_role("link", name="Fixture record · Fixture artist")).to_be_visible()
-    page.reload()
-    expect(page.get_by_role("link", name="Fixture record · Fixture artist")).to_be_visible()
-    page.get_by_role("link", name="Fixture record · Fixture artist").click()
+    page.get_by_role("button", name="Wishlist for Fixture record").click()
+    expect(page).to_have_url(base + f"/account.html?return=wishlist&save={PRODUCT_ID}")
+    expect(page.locator("#account-status")).to_contain_text("Record accounts are being set up")
+    page.goto(base + f"/product.html?id={PRODUCT_ID}")
     zoom = page.get_by_role("button", name="Enlarge cover art")
     zoom.click()
     expect(page.get_by_role("dialog", name="Artwork viewer")).to_be_visible()
@@ -185,15 +183,6 @@ def commerce_and_audio(page, base):
     page.goto(base + "/cart.html")
     expect(page.locator("#cart-page-subtotal")).to_have_text("$10.00")
     expect(page.get_by_role("button", name="Continue to checkout")).to_be_disabled()
-    page.goto(base + "/wishlist.html")
-    page.add_script_tag(path=AXE)
-    # Check the populated state as well as the empty state in the route matrix.
-    violations = page.evaluate("""async () => (await axe.run({runOnly: {
-      type:'tag', values:['wcag2a','wcag2aa','wcag21a','wcag21aa','wcag22aa']
-    }})).violations.map(v=>v.id)""")
-    assert not violations, violations
-    page.get_by_role("button", name="Remove Fixture record from wishlist").click()
-    expect(page.locator("#wishlist-empty")).to_be_visible()
     page.goto(base)
     with TemporaryDirectory() as folder:
         fixture = Path(folder) / "test-tone.wav"
@@ -207,7 +196,109 @@ def commerce_and_audio(page, base):
         page.locator("#local-audio-file").set_input_files(fixture)
         expect(page.locator("#local-audio-status")).to_contain_text("is ready")
         assert page.locator("#local-audio").evaluate("audio => audio.paused && audio.currentTime === 2")
-    print("Wishlist persistence, product zoom, cart focus and persistence, checkout hold and local audio position passed.")
+    print("Disconnected wishlist save, product zoom, cart focus, checkout hold and local audio position passed.")
+    page.unroute("**/supabase-config.js")
+
+
+def authenticated_wishlist(page, base):
+    stub = """
+      const user = {id:'11111111-1111-4111-8111-111111111111',email:'fixture@example.test',user_metadata:{}};
+      const load = () => JSON.parse(sessionStorage.getItem('test-wishlist') || '[]');
+      const store = rows => sessionStorage.setItem('test-wishlist', JSON.stringify(rows));
+      let authCallback;
+      function makeRow(values) {
+        return {id:crypto.randomUUID(),album_name:null,song_title:null,artist:null,
+          ...values,products:[],match_count:0};
+      }
+      window.supabaseClient = {
+        auth:{
+          onAuthStateChange(fn){authCallback=fn;fn('INITIAL_SESSION',sessionStorage.fixtureSignedIn?{user}:null);},
+          async signInWithPassword(){sessionStorage.fixtureSignedIn='1';authCallback('SIGNED_IN',{user});return {};},
+          async signUp(){return {data:{session:null}};}
+        },
+        async rpc(name) {
+          if(name==='is_store_manager') return {data:false};
+          const params=arguments[1];
+          if(name==='import_wishlist_records'){
+            if(sessionStorage.rejectImport) return {error:{message:'Simulated failure'}};
+            const rows=load();
+            for(const item of params.p_records) if(!rows.some(r=>r.inventory_item_id===item.id))
+              rows.push(makeRow({inventory_item_id:item.id,album_name:item.title,artist:item.artist}));
+            store(rows);
+            return {data:params.p_records.map(item=>item.id)};
+          }
+          if(sessionStorage.rejectAvailability) return {error:{message:'Offline'}};
+          return {data:{entries:load(),checked_at:new Date().toISOString()}};
+        },
+        from() {
+          let changes, remove=false, filterId;
+          const chain={select:()=>chain,order:()=>chain,limit:()=>chain,
+            eq:(key,value)=>{if(key==='id') filterId=value;return chain;},
+            insert:async values=>{store([...load(),makeRow(values)]);return {};},
+            upsert:async values=>{
+              const rows=load();
+              if(!rows.some(r=>r.inventory_item_id===values.inventory_item_id))
+                rows.push(makeRow({...values,album_name:'Pending record'}));
+              store(rows);
+              return {};
+            },
+            update:values=>{changes=values;return chain;},
+            delete:()=>{remove=true;return chain;},
+            then(resolve){
+              const rows=load();
+              if(remove) store(rows.filter(row=>row.id!==filterId));
+              if(changes) store(rows.map(row=>row.id===filterId?{...row,...changes}:row));
+              return Promise.resolve({data:[]}).then(resolve);
+            }};
+          return chain;
+        }
+      };
+    """
+    page.route("**/supabase-config.js", lambda route: route.fulfill(content_type="text/javascript", body=stub))
+    page.goto(base + "/wishlist.html")
+    expect(page.locator("#wishlist-signin")).to_be_visible()
+    page.evaluate("""records => {
+        localStorage.setItem('wendell-guest-wishlist', JSON.stringify(records));
+        sessionStorage.rejectImport='1';
+    }""", [{"id": SECOND_ID, "title": "Earlier save", "artist": "Fixture artist"}])
+    page.goto(base + f"/account.html?return=https://example.test&save={PRODUCT_ID}")
+    page.locator("#account-email").fill("fixture@example.test")
+    page.locator("#account-password").fill("fixture-password")
+    page.get_by_role("button", name="Create account").click()
+    expect(page.locator("#account-status")).to_have_text("Check your email for the confirmation link.")
+    page.locator("#account-email").fill("fixture@example.test")
+    page.locator("#account-password").fill("fixture-password")
+    page.get_by_role("button", name="Sign in", exact=True).click()
+    retry = page.get_by_role("button", name="Retry wishlist sync")
+    expect(retry).to_be_visible()
+    assert page.evaluate("localStorage.getItem('wendell-guest-wishlist') !== null")
+    page.evaluate("delete sessionStorage.rejectImport")
+    retry.click()
+    expect(page).to_have_url(base + "/wishlist.html")
+    expect(page.get_by_role("heading", name="Earlier save")).to_be_visible()
+    expect(page.get_by_role("heading", name="Pending record")).to_be_visible()
+    assert page.evaluate("localStorage.getItem('wendell-guest-wishlist') === null")
+    page.get_by_role("button", name="Add a record").click()
+    page.get_by_role("button", name="Save tracking request").click()
+    expect(page.locator("#wishlist-status")).to_have_text("Enter at least an album, song, or artist.")
+    page.get_by_label("Song or track title").fill("Fixture song")
+    page.get_by_role("button", name="Save tracking request").click()
+    expect(page.get_by_role("heading", name="Fixture song")).to_be_visible()
+    page.get_by_role("button", name="Edit Fixture song").click()
+    page.get_by_label("Song or track title").fill("Revised song")
+    page.get_by_role("button", name="Save tracking request").click()
+    expect(page.get_by_role("heading", name="Revised song")).to_be_visible()
+    page.evaluate("sessionStorage.rejectAvailability='1'")
+    page.get_by_role("button", name="Refresh availability").click()
+    expect(page.locator("#wishlist-status")).to_contain_text("Availability Unavailable")
+    page.evaluate("delete sessionStorage.rejectAvailability")
+    page.get_by_role("button", name="Refresh availability").click()
+    expect(page.get_by_role("heading", name="Revised song")).to_be_visible()
+    page.once("dialog", lambda dialog: dialog.accept())
+    page.get_by_role("button", name="Remove Revised song from wishlist").click()
+    expect(page.get_by_role("heading", name="Revised song")).to_have_count(0)
+    page.unroute("**/supabase-config.js")
+    print("Authenticated wishlist, registration prompt, failed import recovery, safe redirect, edit and removal passed.")
 
 
 def main():
@@ -226,6 +317,7 @@ def main():
             navigation_and_gallery(page, base)
             account_navigation(page, base)
             commerce_and_audio(page, base)
+            authenticated_wishlist(page, base)
             assert not errors, errors
             browser.close()
         server.shutdown()

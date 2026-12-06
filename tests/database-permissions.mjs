@@ -12,7 +12,7 @@ await db.exec(`
   create role service_role bypassrls;
   create schema auth;
   create schema storage;
-  create table auth.users (id uuid primary key);
+  create table auth.users (id uuid primary key, raw_user_meta_data jsonb);
   create function auth.uid() returns uuid language sql stable as
     $$select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid$$;
   create table storage.objects (id uuid primary key default gen_random_uuid(), bucket_id text);
@@ -20,7 +20,7 @@ await db.exec(`
   grant usage on schema auth, storage to anon, authenticated, service_role;
   alter default privileges in schema public grant all on tables to anon, authenticated, service_role;
   grant select, insert, update, delete on storage.objects to anon, authenticated;
-  insert into auth.users values ('${owner}'), ('${customer}');
+  insert into auth.users(id) values ('${owner}'), ('${customer}');
 `);
 const install = (await readFile("SUPABASE-SETUP.md", "utf8")).split("```sql\n")[1].split("```")[0];
 await db.exec(install.replaceAll("PASTE_ADMIN_USER_UUID_HERE", owner));
@@ -101,4 +101,56 @@ assert.equal(overview.recent.length, 2);
 assert.equal(overview.trend[0].cents, 1000);
 console.log("Owner overview authorization, totals, order list and trend passed.");
 console.log("Role and RLS checks, repeat binding, reservation rollback, payment validation, duplicate payment and stale cleanup passed.");
+await db.exec("reset role");
+const rum = "44444444-4444-4444-8444-444444444444";
+const alternate = "55555555-5555-4555-8555-555555555555";
+const unrelated = "66666666-6666-4666-8666-666666666666";
+await db.query(`insert into inventory_items(id,title,artist,price,quantity,track_listing)
+values ($1,'Rumoúrs','Fleetwood Mac',20,0,array['Dreams']),
+       ($2,'Tusk','Fleetwood Mac',25,2,array['Sara']),
+       ($3,'Rumours','Different Artist',20,1,array[]::text[])`, [rum, alternate, unrelated]);
+await db.query("update auth.users set raw_user_meta_data=$1::jsonb where id=$2", [JSON.stringify({wishlist_notifications:true}), customer]);
+await as("authenticated", customer);
+const insertRequest = async (album, song, artist, notify = false) => value(
+  `with entry as (insert into customer_wishlist(user_id,album_name,song_title,artist,notify)
+    values ('${customer}', ${album}, ${song}, ${artist}, ${notify}) returning id)
+    select id as result from entry`
+);
+await assert.rejects(insertRequest("'  '", "null", "null"), {code:"23514"});
+const albumOnly = await insertRequest("'rumours'", "null", "null");
+const songOnly = await insertRequest("null", "'Dreams'", "null");
+const artistOnly = await insertRequest("null", "null", "'Fleetwood Mac'");
+const precise = await insertRequest("'  Rumours! '", "null", "'fleetwood mac'", true);
+const partial = await insertRequest("'Rum'", "null", "'Fleetwood Mac'");
+await assert.rejects(insertRequest("'rumours'", "null", "'fleetwood mac'"), {code:"23505"});
+await assert.rejects(db.query("update customer_wishlist set saved_inventory_id = gen_random_uuid()"), {code:"42501"});
+await assert.rejects(db.query("select store_wishlist_demand()"), {code:"42501"});
+const result = await value("select refresh_wishlist_matches() as result");
+const found = new Map(result.entries.map(entry => [entry.id, entry]));
+assert.equal(found.get(albumOnly).match_count, 2);
+assert.equal(found.get(songOnly).products[0].id, rum);
+assert.equal(found.get(artistOnly).match_count, 2);
+assert.equal(found.get(precise).match_count, 1);
+assert.equal(found.get(precise).products[0].id, rum);
+assert.equal(found.get(precise).products[0].confirmed, true);
+assert.equal(found.get(precise).products[0].available_quantity, 0);
+assert.equal(found.get(partial).products[0].confirmed, false);
+await assert.rejects(db.query("select import_wishlist_records('[]',$1)", [owner]), {code:"42501"});
+const importRows = JSON.stringify([{id:alternate,title:"Tusk",artist:"Fleetwood Mac"}]);
+await db.query("select import_wishlist_records($1,$2)", [importRows, customer]);
+await db.query("select import_wishlist_records($1,$2)", [importRows, customer]);
+assert.equal(await value(`select count(*)::int as result from customer_wishlist where inventory_item_id='${alternate}'`), 1);
+await db.exec("reset role");
+await db.query("update inventory_items set quantity=3,reserved_quantity=1 where id=$1",[rum]);
+await db.query("delete from inventory_items where id=$1",[alternate]);
+await as("authenticated", customer);
+assert.equal(await value(`select album_name as result from customer_wishlist where saved_inventory_id='${alternate}' and inventory_item_id is null`), "Tusk");
+const refreshed = await value("select refresh_wishlist_matches() as result");
+assert.equal(refreshed.entries.find(entry => entry.id === precise).products[0].available_quantity, 2);
+await db.query("select refresh_wishlist_matches()");
+assert.equal(await value("select count(*)::int as result from wishlist_notifications"), 1);
+await as("authenticated", owner);
+assert.equal(await value("select count(*)::int as result from wishlist_notifications"), 0);
+assert.deepEqual(await value("select store_wishlist_demand() as result"), []);
+console.log("Wishlist matching, deduplication, listing removal, role isolation and notification transition passed.");
 await db.close();

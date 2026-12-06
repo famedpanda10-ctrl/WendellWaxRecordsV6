@@ -77,7 +77,7 @@ def navigation_and_gallery(page, base):
     menu.focus()
     page.keyboard.press("Enter")
     expect(page.locator(".menu-toggle")).to_have_attribute("aria-expanded", "true")
-    assert page.locator("#main-nav > a").count() == 9
+    assert page.locator("#main-nav > a:not(.account-nav-link)").count() == 9
     page.keyboard.press("Escape")
     expect(menu).to_be_focused()
     menu.click()
@@ -101,6 +101,44 @@ def navigation_and_gallery(page, base):
     expect(dialog).to_be_hidden()
     expect(cover).to_be_focused()
     print("Vinyl menu, keyboard focus, desktop reset and gallery dialog passed.")
+
+
+def account_navigation(page, base):
+    page.set_viewport_size({"width": 1920, "height": 900})
+    page.goto(base)
+    icon = page.locator("#main-nav > .account-nav-link")
+    expect(icon).to_have_attribute("href", "account.html")
+    expect(page.locator('#main-nav > a[href="cart.html"] + .account-nav-link')).to_be_visible()
+
+    fixture = """
+      window.supabaseClient = {
+        auth: {onAuthStateChange(fn) { window.changeAccount = fn; fn('INITIAL_SESSION', null); }},
+        async rpc(name) {
+          if (name !== 'is_store_manager') throw Error('Unexpected RPC');
+          await new Promise(resolve => setTimeout(resolve, 25));
+          if (window.ownerResult === 'error') throw Error('RPC unavailable');
+          return {data: window.ownerResult === true};
+        }
+      };
+    """
+    page.route("**/supabase-config.js", lambda route: route.fulfill(content_type="text/javascript", body=fixture))
+    page.reload()
+    page.wait_for_function("typeof changeAccount === 'function'")
+    for result in [False, True, "error"]:
+        page.evaluate("result => { window.ownerResult=result; changeAccount('SIGNED_IN', {user:{id:'fixture-user'}}); }", result)
+        expected = "admin.html" if result is True else "account.html"
+        expect(icon).to_have_attribute("href", expected)
+        expect(icon).to_have_attribute("aria-label", "Store Manager" if result is True else "Record account")
+    page.evaluate("""async () => {
+      window.ownerResult = true;
+      changeAccount('SIGNED_IN', {user:{id:'fixture-owner'}});
+      await new Promise(resolve => setTimeout(resolve, 5));
+      changeAccount('SIGNED_OUT', null);
+      await new Promise(resolve => setTimeout(resolve, 40));
+    }""")
+    expect(icon).to_have_attribute("href", "account.html")
+    page.unroute("**/supabase-config.js")
+    print("Account icon routes visitors and customers to Account, and verified owners to Store Manager.")
 
 
 def commerce_and_audio(page, base):
@@ -186,6 +224,7 @@ def main():
             page.on("pageerror", lambda error: errors.append(str(error)))
             routes_and_accessibility(page, base)
             navigation_and_gallery(page, base)
+            account_navigation(page, base)
             commerce_and_audio(page, base)
             assert not errors, errors
             browser.close()

@@ -21,3 +21,21 @@
 #cart-page-list button,
 #cart-page-list input { min-height: 44px; }
 #product-image-zoom { margin: .6rem; }
+
+.account-heading {
+  display: flex;
+  align-items: center;
+  gap: clamp(.65rem, 2.5vw, 1.4rem);
+  margin-bottom: 1.4rem;
+}
+.account-heading > img {
+  flex: none;
+  width: clamp(44px, 8vw, 72px);
+  height: auto;
+  aspect-ratio: 1;
+  object-fit: cover;
+  object-position: center 35%;
+  border: 2px solid var(--teal);
+  border-radius: 50%;
+}
+.account-heading h1 { margin: 0; }

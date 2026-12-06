@@ -308,9 +308,9 @@
 .main-nav > .account-nav-link {
   gap: 7px;
   min-height: 44px;
-  border-color: var(--deep);
+  border-color: #8a422e;
   color: white;
-  background: var(--deep);
+  background: #8a422e;
 }
 .account-nav-icon {
   position: relative;

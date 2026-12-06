@@ -1,0 +1,196 @@
+"""Browser checks using a static server and local fixtures only."""
+import io
+import json
+import os
+from pathlib import Path
+import threading
+from tempfile import TemporaryDirectory
+import wave
+from functools import partial
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+
+from playwright.sync_api import expect, sync_playwright
+
+ROOT = Path(__file__).resolve().parents[1]
+WIDTHS = (320, 375, 390, 768, 1024, 1280, 1440, 1920)
+AXE = Path(os.environ["WWR_AXE_PATH"]).resolve()
+PRODUCT_ID = "1e4bf2ba-46a7-4315-b9ca-a48666e5e8ba"
+SECOND_ID = "2e4bf2ba-46a7-4315-b9ca-a48666e5e8ba"
+
+
+class QuietHandler(SimpleHTTPRequestHandler):
+    def log_message(self, *_args):
+        pass
+
+    def copyfile(self, source, outputfile):
+        try:
+            super().copyfile(source, outputfile)
+        except (BrokenPipeError, ConnectionResetError):
+            # Chromium sometimes cancels lazy image requests on navigation.
+            pass
+
+
+def audio_fixture():
+    output = io.BytesIO()
+    with wave.open(output, "wb") as audio:
+        audio.setnchannels(1)
+        audio.setsampwidth(2)
+        audio.setframerate(8000)
+        audio.writeframes(bytes(8000 * 2 * 5))
+    return {"name": "test-tone.wav", "mimeType": "audio/wav", "buffer": output.getvalue()}
+
+
+def routes_and_accessibility(page, base):
+    failures = []
+    for path in sorted(ROOT.glob("*.html")):
+        response = page.goto(f"{base}/{path.name}", wait_until="domcontentloaded")
+        assert response and response.ok, path
+        for width in WIDTHS:
+            page.set_viewport_size({"width": width, "height": 880})
+            page.evaluate("async () => { await document.fonts.ready; await new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))); }")
+            assert page.evaluate("document.documentElement.scrollWidth === innerWidth"), (path.name, width)
+        for width in (390, 1440):
+            page.set_viewport_size({"width": width, "height": 880})
+            page.add_script_tag(path=AXE)
+            violations = page.evaluate("""async () => {
+                const results = await axe.run({runOnly: {
+                    type: 'tag', values: ['wcag2a','wcag2aa','wcag21a','wcag21aa','wcag22aa']
+                }});
+                return results.violations.map(v => [v.id, v.nodes.map(n => n.target)]);
+            }""")
+            if violations:
+                failures.append((path.name, width, violations))
+    assert not failures, json.dumps(failures)
+    print("All 15 routes passed overflow at eight widths and axe checks at phone and desktop widths.")
+
+
+def navigation_and_gallery(page, base):
+    page.set_viewport_size({"width": 320, "height": 600})
+    page.goto(base)
+    menu = page.get_by_role("button", name="Open menu")
+    expect(menu).to_be_visible()
+    assert 'menu-toggle' in menu.get_attribute("class")
+    page.keyboard.press("Tab")
+    expect(page.get_by_role("link", name="Skip to content")).to_be_focused()
+    page.keyboard.press("Enter")
+    expect(page.get_by_role("main")).to_be_focused()
+    menu.focus()
+    page.keyboard.press("Enter")
+    expect(page.locator(".menu-toggle")).to_have_attribute("aria-expanded", "true")
+    assert page.locator("#main-nav > a").count() == 9
+    page.keyboard.press("Escape")
+    expect(menu).to_be_focused()
+    menu.click()
+    page.locator(".topline span").first.click()
+    expect(menu).to_have_attribute("aria-expanded", "false")
+    menu.click()
+    page.set_viewport_size({"width": 1920, "height": 900})
+    expect(page.locator(".menu-toggle")).to_be_hidden()
+    expect(page.locator(".menu-toggle")).to_have_attribute("aria-expanded", "false")
+    page.set_viewport_size({"width": 960, "height": 600})
+    expect(page.get_by_role("button", name="Open menu")).to_be_visible()
+    page.goto(base + "/parody-covers.html")
+    cover = page.get_by_role("button", name="Enlarge", exact=False).first
+    cover.click()
+    dialog = page.get_by_role("dialog", name="Artwork viewer")
+    expect(dialog).to_be_visible()
+    expect(dialog.get_by_role("button", name="Close")).to_be_focused()
+    page.keyboard.press("ArrowRight")
+    expect(dialog.locator("figcaption")).to_contain_text("2 of")
+    page.keyboard.press("Escape")
+    expect(dialog).to_be_hidden()
+    expect(cover).to_be_focused()
+    print("Vinyl menu, keyboard focus, desktop reset and gallery dialog passed.")
+
+
+def commerce_and_audio(page, base):
+    page.route("**/supabase-config.js", lambda route: route.fulfill(
+        content_type="text/javascript",
+        body=f"""window.supabaseClient = {{
+          from: () => {{
+            const id = new URLSearchParams(location.search).get('id') || '{PRODUCT_ID}';
+            const row = {{id,title:id==='{PRODUCT_ID}'?'Fixture record':'Second fixture record',
+              artist:'Fixture artist',price:10,quantity:2,reserved_quantity:0,
+              format:'Vinyl',condition:'Used',is_available_online:true,image_url:'assets/wwr-logo-small.webp'}};
+            const q={{then(resolve){{return Promise.resolve({{data:[row],count:1}}).then(resolve);}}}};
+            for(const method of ['select','or','gte','eq','order','range'])q[method]=()=>q;
+            q.maybeSingle=async()=>({{data:row}});
+            q.in=async()=>({{data:[row]}});
+            return q;
+          }}
+        }};""",
+    ))
+    page.set_viewport_size({"width": 390, "height": 844})
+    page.goto(base + "/inventory.html")
+    page.get_by_role("button", name="Save Fixture record to guest wishlist").click()
+    page.goto(base + "/wishlist.html")
+    expect(page.get_by_role("link", name="Fixture record · Fixture artist")).to_be_visible()
+    page.reload()
+    expect(page.get_by_role("link", name="Fixture record · Fixture artist")).to_be_visible()
+    page.get_by_role("link", name="Fixture record · Fixture artist").click()
+    zoom = page.get_by_role("button", name="Enlarge cover art")
+    zoom.click()
+    expect(page.get_by_role("dialog", name="Artwork viewer")).to_be_visible()
+    page.keyboard.press("Escape")
+    expect(zoom).to_be_focused()
+    add = page.get_by_role("button", name="Add to cart", exact=True)
+    add.click()
+    drawer = page.get_by_role("dialog", name="Your Cart")
+    expect(drawer).to_be_visible()
+    expect(drawer.get_by_role("button", name="Close cart")).to_be_focused()
+    page.keyboard.press("Shift+Tab")
+    expect(drawer.get_by_role("link", name="View cart & checkout")).to_be_focused()
+    page.keyboard.press("Escape")
+    expect(add).to_be_focused()
+    page.goto(base + f"/product.html?id={SECOND_ID}")
+    expect(page.locator("#recent-records-list")).to_contain_text("Fixture record")
+    page.goto(base + "/cart.html")
+    expect(page.locator("#cart-page-subtotal")).to_have_text("$10.00")
+    expect(page.get_by_role("button", name="Continue to checkout")).to_be_disabled()
+    page.goto(base + "/wishlist.html")
+    page.add_script_tag(path=AXE)
+    # Check the populated state as well as the empty state in the route matrix.
+    violations = page.evaluate("""async () => (await axe.run({runOnly: {
+      type:'tag', values:['wcag2a','wcag2aa','wcag21a','wcag21aa','wcag22aa']
+    }})).violations.map(v=>v.id)""")
+    assert not violations, violations
+    page.get_by_role("button", name="Remove Fixture record from wishlist").click()
+    expect(page.locator("#wishlist-empty")).to_be_visible()
+    page.goto(base)
+    with TemporaryDirectory() as folder:
+        fixture = Path(folder) / "test-tone.wav"
+        fixture.write_bytes(audio_fixture()["buffer"])
+        page.locator("#local-audio-file").set_input_files(fixture)
+        expect(page.locator("#local-audio-status")).to_contain_text("is ready")
+        assert page.locator("#local-audio").evaluate("audio => audio.paused")
+        page.locator("#local-audio").evaluate("audio => { audio.currentTime = 2; }")
+        page.wait_for_function("JSON.parse(localStorage.getItem('wendell-local-audio-position'))?.second === 2")
+        page.reload()
+        page.locator("#local-audio-file").set_input_files(fixture)
+        expect(page.locator("#local-audio-status")).to_contain_text("is ready")
+        assert page.locator("#local-audio").evaluate("audio => audio.paused && audio.currentTime === 2")
+    print("Wishlist persistence, product zoom, cart focus and persistence, checkout hold and local audio position passed.")
+
+
+def main():
+    handler = partial(QuietHandler, directory=ROOT)
+    with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server:
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        base = f"http://127.0.0.1:{server.server_port}"
+        with sync_playwright() as playwright:
+            executable = os.environ.get("WWR_CHROMIUM_PATH")
+            browser = playwright.chromium.launch(executable_path=executable)
+            page = browser.new_page()
+            page.route("https://**/*", lambda route: route.abort())
+            errors = []
+            page.on("pageerror", lambda error: errors.append(str(error)))
+            routes_and_accessibility(page, base)
+            navigation_and_gallery(page, base)
+            commerce_and_audio(page, base)
+            assert not errors, errors
+            browser.close()
+        server.shutdown()
+
+
+if __name__ == "__main__":
+    main()

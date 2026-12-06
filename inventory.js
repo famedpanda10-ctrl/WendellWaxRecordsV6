@@ -122,6 +122,7 @@ function renderInventory() {
       }));
       cardWrap.append(addButton);
     }
+    cardWrap.append(window.WendellRecords.button(item));
     inventoryGrid.append(cardWrap);
   });
   let emptyMessage = "";

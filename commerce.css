@@ -15,3 +15,9 @@
   text-decoration: underline;
   text-underline-offset: .15em;
 }
+
+.cart-page-item-copy { min-width: 0; }
+.cart-page-item-actions { min-width: 0; }
+#cart-page-list button,
+#cart-page-list input { min-height: 44px; }
+#product-image-zoom { margin: .6rem; }

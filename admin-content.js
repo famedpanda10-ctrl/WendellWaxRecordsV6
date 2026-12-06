@@ -139,4 +139,44 @@
     status.textContent = "";
     renderDraft();
   });
+  const seoForm = byId("seo-export-form");
+  const seoStatus = byId("seo-export-status");
+  seoForm.addEventListener("submit", event => {
+    event.preventDefault();
+    const input = new FormData(seoForm);
+    const values = {};
+    for (const field of ["title", "description", "sharing", "image", "alt"]) {
+      const value = input.get(field).trim();
+      if (value) values[field] = value;
+    }
+    if (Object.values(values).some(value => /[\x00-\x1f]/.test(value))) {
+      seoStatus.textContent = "Enter each value on one line.";
+      return;
+    }
+    if (values.image) {
+      const url = config.publicUrl(values.image, true);
+      if (!url?.startsWith("https:") || !values.alt || !input.get("width") || !input.get("height")) {
+        seoStatus.textContent = "Enter an HTTPS image URL, description, width, and height.";
+        return;
+      }
+      values.image = url;
+      values.width = Number(input.get("width"));
+      values.height = Number(input.get("height"));
+    } else if (values.alt || input.get("width") || input.get("height")) {
+      seoStatus.textContent = "Add an image URL to change the default image details.";
+      return;
+    }
+    const data = JSON.stringify({ [input.get("page")]: values }, null, 2);
+    const url = URL.createObjectURL(new Blob([data], { type: "application/json" }));
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "seo-page-metadata.json";
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    seoStatus.textContent = "Metadata downloaded for the next site release.";
+  });
+  byId("manager-panel").addEventListener("manager-session-ended", () => {
+    seoForm.reset();
+    seoStatus.textContent = "";
+  });
 })();

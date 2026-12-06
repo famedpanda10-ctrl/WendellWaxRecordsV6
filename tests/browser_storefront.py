@@ -167,6 +167,7 @@ def commerce_and_audio(page, base):
     photo = page.get_by_role("button", name="Photo 2")
     photo.click()
     expect(photo).to_have_attribute("aria-pressed", "true")
+    expect(page.locator('meta[name="robots"]')).to_have_attribute("content", "noindex, follow")
     expect(page.locator("#product-image")).to_have_attribute("src", base + "/assets/people/ziggy-small.webp")
     zoom = page.get_by_role("button", name="Enlarge cover art")
     zoom.click()
@@ -401,8 +402,17 @@ def owner_content_editor(page, base):
     expect(page.locator("#content-status")).to_have_text("Saved draft published.")
     page.get_by_role("button", name="Unpublish").click()
     expect(page.locator("#content-status")).to_contain_text("Unpublished.")
+    page.get_by_text("Search and social preview metadata").click()
+    seo_form = page.locator("#seo-export-form")
+    seo_form.locator("#seo-export-page").select_option("visit.html")
+    seo_form.get_by_label("Page title").fill("Owner metadata fixture")
+    with page.expect_download() as exported:
+        seo_form.get_by_role("button", name="Download page metadata").click()
+    assert json.loads(exported.value.path().read_text(encoding="utf-8")) == {
+        "visit.html": {"title": "Owner metadata fixture"}
+    }
     page.unroute("**/supabase-config.js")
-    print("Owner draft form, preview, publication, and unpublication controls passed.")
+    print("Owner draft form, preview, publication, unpublication, and SEO metadata export passed.")
 
 
 def main():

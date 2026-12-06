@@ -1,0 +1,49 @@
+{
+  "base_url": "https://famedpanda10-ctrl.github.io/WendellWaxRecordsV6/",
+  "pages": {
+    "index.html": [
+      "Wendell Wax Records | Vinyl Record Store in Wendell, NC",
+      "Explore vinyl records, CDs, cassette tapes and audio gear at Wendell Wax Records, an independent record store in downtown Wendell, North Carolina."
+    ],
+    "inventory.html": [
+      "Browse Vinyl Records, CDs & Tapes | Wendell Wax Records",
+      "Browse the Wendell Wax Records inventory to check vinyl, CD and cassette listings and availability at the shop in Wendell, NC."
+    ],
+    "merch.html": [
+      "Record Store Merchandise | Wendell Wax Records",
+      "Visit the Wendell Wax Records merchandise page for shop apparel, accessories and updates on online merchandise availability."
+    ],
+    "ziggy-recommends.html": [
+      "Recommended Vinyl Records | Ziggy’s Picks",
+      "Browse Ziggy’s recommended records and discover the albums featured by the Wendell Wax Records shop dog."
+    ],
+    "ziggy-loves.html": [
+      "Ziggy’s Favorite Music | Wendell Wax Records",
+      "Discover the music Ziggy loves and explore the albums featured in this Wendell Wax Records collection."
+    ],
+    "parody-covers.html": [
+      "Album Cover Parodies | Wendell Wax Records",
+      "Browse vinyl-inspired album cover parodies starring Ziggy Stardog in the Wendell Wax Records artwork gallery."
+    ],
+    "after-party.html": [
+      "Music & Store Events | Wendell Wax Records",
+      "Find details for the Wendell Wax Records After Party, a January 24, 2027 listening event celebrating Pink Floyd’s Animals in Wendell, NC."
+    ],
+    "the-owners.html": [
+      "About Wendell Wax Records | Wendell, NC",
+      "Meet Donny and Ziggy Stardog and learn about the people and shop dog behind Wendell Wax Records in downtown Wendell, NC."
+    ],
+    "visit.html": [
+      "Visit Our Record Store in Wendell, NC | Wendell Wax Records",
+      "Find Wendell Wax Records upstairs at 3 N Main Street in downtown Wendell, NC. Check shop hours, get directions or call before you visit."
+    ]
+  },
+  "events": {
+    "after-party.html": {
+      "name": "Wendell Wax Records After Party: Pink Floyd’s Animals",
+      "start": "2027-01-24T18:00:00-05:00",
+      "description": "A full album listen celebrating Pink Floyd’s Animals.",
+      "image": "assets/animals-after-party.webp"
+    }
+  }
+}

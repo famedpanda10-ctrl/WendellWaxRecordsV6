@@ -21,6 +21,10 @@ jobs:
           done
       - name: Check storefront links and assets
         run: python3 tests/check_site.py
+      - name: Check crawlable metadata and sitemap
+        run: |
+          python3 tools/build_seo.py --check
+          python3 tests/check_seo.py
       - name: Test checkout request parsing
         run: node --test tests/*.test.mjs
       - name: Test migrations and database permissions

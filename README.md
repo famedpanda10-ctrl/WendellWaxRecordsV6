@@ -5,4 +5,4 @@ Supabase credentials in `supabase-config.js` are placeholders; add the new proje
 
 ## Search indexing
 
-The public pages use canonical and social metadata for `https://famedpanda10-ctrl.github.io/WendellWaxRecordsV6/`; update those URLs and `sitemap.xml` if the published base URL changes. Submit that sitemap in Google Search Console. The `robots.txt` in this repository is served under the GitHub Pages project path, while crawlers request robots rules at the domain root; it therefore does not control crawling for this project site. The product page fills product-specific metadata in JavaScript, so link-preview crawlers that do not execute JavaScript will see only the generic fallback metadata.
+Generate crawlable metadata, JSON-LD, the sitemap and the repository robots file with `python tools/build_seo.py`. Configuration is in [site-seo.json](site-seo.json). The generic inventory detail route keeps its HTML `noindex`. The optional offline catalog renderer creates separate crawlable product pages using an approved inventory snapshot. See the [search visibility guide](SEARCH-VISIBILITY.md) for release, verification, local listings and custom-domain steps.

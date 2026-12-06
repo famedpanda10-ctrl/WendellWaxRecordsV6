@@ -1,6 +1,19 @@
 begin;
 
 -- Replace with the same owner UID used by the base Supabase policies.
+create or replace function public.is_store_manager()
+returns boolean
+language sql
+stable
+security invoker
+set search_path = pg_catalog, public, pg_temp
+as $$
+  select coalesce(auth.uid() = 'PASTE_ADMIN_USER_UUID_HERE'::uuid, false);
+$$;
+
+revoke all on function public.is_store_manager() from public, anon;
+grant execute on function public.is_store_manager() to authenticated;
+
 create or replace function public.store_manager_overview(p_days integer default 30)
 returns jsonb
 language plpgsql
@@ -10,7 +23,7 @@ as $$
 declare
   v_since timestamptz;
 begin
-  if auth.uid() is distinct from 'PASTE_ADMIN_USER_UUID_HERE'::uuid then
+  if not public.is_store_manager() then
     raise exception 'Store manager access required' using errcode = '42501';
   end if;
   if p_days is null or p_days not in (7, 30, 90) then

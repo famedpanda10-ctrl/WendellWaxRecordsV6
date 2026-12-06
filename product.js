@@ -152,6 +152,9 @@ async function loadProduct() {
     }
     loadedProduct = data;
     showRecentlyViewed(data);
+    const account = new URL("account.html", window.location.href);
+    account.searchParams.set("save", productId);
+    document.querySelector("#product-save-link").href = account.href;
 
     updateProductMetadata(data);
     document.querySelector("#product-title").textContent = data.title || "Untitled record";

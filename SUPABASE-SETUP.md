@@ -6,7 +6,7 @@ Before using Supabase features, replace `YOUR_PROJECT_REF` and `YOUR_SUPABASE_PU
 
 In Supabase Dashboard, open **Authentication → Users → Add user**. Create the store owner's email and password. Confirm the user if the dashboard offers that option. Open the new user and copy its **User UID**.
 
-Do not enable public sign-ups for this site. Create administrator accounts manually from the Supabase dashboard.
+Create administrator accounts manually from the Supabase dashboard. If you enable the optional customer accounts below, public sign-ups still receive customer access only.
 
 ## 2. Run the database and security SQL
 
@@ -151,7 +151,7 @@ After local testing, commit and push the changed files to the existing GitHub re
 
 - `supabase-config.js` contains only the URL and publishable key, which are designed for browser use.
 - Never put a Supabase secret key or service-role key in this repository.
-- Do not enable public user registration. Create the owner account manually.
+- Create the owner account manually. Customer registration is optional and must use email confirmation.
 - The SQL binds write access to one specific Auth user UID. If you change the owner account, update the UID in the RLS policies.
 - Public music and product images are downloadable by anyone because the buckets are public. Do not upload private or unlicensed material.
 - This starter manager does not implement sales checkout or decrement inventory automatically; it manages catalogue quantities only.
@@ -159,3 +159,9 @@ After local testing, commit and push the changed files to the existing GitHub re
 ## Owner overview
 
 After applying migration 6, sign in to Store Manager and choose **Overview**. Select 7, 30, or 90 days and use **Refresh overview** to reload database-backed sales and order counts. The inventory snapshot is current across all dates. Daily sales use UTC and the date the order was placed. Retail inventory value counts priced units at their listing price, including reserved units. Acquisition costs are not tracked.
+
+## Enable optional customer accounts
+
+After migration 6, verify that the owner's Auth UID matches the existing inventory, storage, order and Store Manager policies. Under **Authentication → URL Configuration**, set the Site URL to your deployed site and add the deployed `account.html` redirect URL. To preserve the selected record through confirmation, allow queries on that path (for example `https://famedpanda10-ctrl.github.io/WendellWaxRecordsV6/account.html**`). Add a separate local redirect rule only for an isolated test project. Enable the Email provider, email confirmation and new user sign-ups only when you are ready to accept account registrations. Configure and test your auth email delivery and rate limits before launch.
+
+In the test project, register a customer, follow the confirmation and recovery links, and verify that the customer can save and remove records and cannot access Store Manager or another user's wishlist. Use the existing checkout flow for guest purchases. Checkout orders are not linked to customer accounts by this change.

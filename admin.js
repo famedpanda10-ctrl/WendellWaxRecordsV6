@@ -6,6 +6,7 @@ const status = $('admin-status');
 let inventoryCache = [];
 let musicCache = [];
 let overviewRequest = 0;
+let managerSessionRequest = 0;
 const MAX_IMAGE_SIZE = 10 * 1024 * 1024;
 const MAX_AUDIO_SIZE = 50 * 1024 * 1024;
 function message(text, target = status) { target.textContent = text; }
@@ -153,21 +154,30 @@ $('sign-out').addEventListener('click', async event => {
   }
 });
 async function checkSession() {
+  const request = ++managerSessionRequest;
   const {data:{session}, error} = await db.auth.getSession();
+  if (request !== managerSessionRequest) return;
   if (error) {
     message(error.message || 'Could not verify the administrator session.', $('login-status'));
     loginPanel.classList.remove('admin-hidden');
     managerPanel.classList.add('admin-hidden');
     return;
   }
-  loginPanel.classList.toggle('admin-hidden', !!session); managerPanel.classList.toggle('admin-hidden', !session);
-  if (!session) {
+  const access = session ? await db.rpc('is_store_manager') : { data: false };
+  if (request !== managerSessionRequest) return;
+  const allowed = Boolean(session && access.data === true && !access.error);
+  loginPanel.classList.toggle('admin-hidden', allowed);
+  managerPanel.classList.toggle('admin-hidden', !allowed);
+  if (session && !allowed) {
+    message(access.error ? 'Owner access could not be verified. Confirm the Store Manager migration is installed.' : 'This account does not have Store Manager access.', $('login-status'));
+  }
+  if (!allowed) {
     overviewRequest++;
     $('overview-results').hidden = true;
     for (const id of ['overview-inventory', 'overview-orders', 'overview-recent', 'overview-trend']) $(id).replaceChildren();
   }
-  if (session && !$('overview-manager').classList.contains('admin-hidden')) loadOverview();
-  if (session) { message(`Signed in as ${session.user.email}`); try { await refreshLists(); } catch (e) { message(e.message); } }
+  if (allowed && !$('overview-manager').classList.contains('admin-hidden')) loadOverview();
+  if (allowed) { message(`Signed in as ${session.user.email}`); try { await refreshLists(); } catch (e) { message(e.message); } }
 }
 $('inventory-form').addEventListener('submit', async event => {
   event.preventDefault();

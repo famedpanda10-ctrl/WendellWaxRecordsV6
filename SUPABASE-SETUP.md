@@ -107,7 +107,7 @@ for delete to authenticated
 using (bucket_id in ('music','product-images') and auth.uid() = 'PASTE_ADMIN_USER_UUID_HERE'::uuid);
 ```
 
-For guest Stripe checkout, also apply the commerce migrations in this order after the tables and owner policies above are set up:
+Apply the versioned migrations in this order after setting up the tables and owner policies above. Connecting Stripe is a separate step.
 
 1. `supabase/migrations/202611290001_commerce_backend.sql` (replace the owner UID placeholder before running).
 2. `supabase/migrations/202611300001_checkout_service_role_grants.sql`.
@@ -117,6 +117,7 @@ For guest Stripe checkout, also apply the commerce migrations in this order afte
 6. `supabase/migrations/202612050004_owner_overview.sql` (replace the owner UID placeholder with the same Auth UID used by the earlier owner policies).
 7. `supabase/migrations/202612050005_intelligent_wishlist.sql`.
 8. `supabase/migrations/202612050006_wishlist_refinement.sql`.
+9. `supabase/migrations/202612050007_owner_content.sql`.
 
 The third migration adds reserved-stock tracking and payment validation; the fourth hardens public-form insert policies. Both are additive and do not reset existing data. Apply them before deploying the updated checkout and webhook functions. Review `BACKEND-SETUP.md` for Stripe secrets, CORS origins, webhook subscriptions, and required scheduled cleanup.
 
@@ -180,4 +181,10 @@ After migration 8, wishlists and matching listings are paginated in groups of 12
 
 Wishlist refresh still records availability transitions for entries on the current page. To prepare background checks later, use a trusted database scheduler or a service-role request to run `select public.process_wishlist_availability(100);` in the isolated test project. The first check records a baseline and repeated checks skip entries checked in the prior five minutes. Later newly qualifying product IDs produce in-account notices for opted-in customers. No job or email delivery is installed by the migration. Configure a cadence only after measuring batch duration and reviewing volume.
 
-For an existing project, apply migration 8 in **SQL Editor → New query** before publishing the updated frontend. Verify the owner and customer accounts, wishlist paging, availability notices, and recent inventory history with test data. Fresh installations follow steps 1–8 in order. This migration adds fields and functions without changing the existing Stripe or external shop settings.
+For an existing project, apply migration 8 in **SQL Editor → New query** before publishing the updated frontend. Verify the owner and customer accounts, wishlist paging, availability notices, and recent inventory history with test data. Fresh installations follow steps 1–9 in order. This migration adds fields and functions without changing the existing Stripe or external shop settings.
+
+## Enable owner website content
+
+When integration work resumes, open the isolated Supabase project and run migration 9 in **SQL Editor → New query** after migration 8. Keep all earlier migration files. This migration adds owner-only draft editing and publishing functions plus a public read function for published sections. No new credentials or environment variables are required.
+
+Use the isolated owner account to save a draft and confirm that guests still see the current page. Publish the draft and verify it on the appropriate public page. Save a second draft and confirm that guests still see the first version. Unpublish the slot and confirm the built-in content returns. Check that a customer account cannot read drafts or publish changes. Repeat in production only after production activation is authorized.

@@ -630,7 +630,9 @@ async function configureAccountLink() {
       }
       client = window.initializeSupabaseClient();
     }
-    if (!client?.auth || typeof client.rpc !== "function") return;
+    if (typeof client?.rpc !== "function") return;
+    window.WendellContent?.load(client);
+    if (!client.auth) return;
 
     let revision = 0;
     let countRevision = 0;

@@ -237,7 +237,18 @@ def authenticated_wishlist(page, base):
           return {data:{entries:matching.slice(params.p_offset || 0,(params.p_offset || 0)+12),
             total:rows.length,filtered_total:matching.length,available:0,collected:0,checked_at:new Date().toISOString()}};
         },
-        from() {
+        from(table) {
+          if (table === 'wishlist_notifications') {
+            const history = { select: () => history, order: () => history, is: () => ({count: 21}),
+              range: async (start, end) => ({
+                count: 21,
+                data: Array.from({length: 21}, (_, i) => ({
+                  record_label: 'Notice record '+i, created_at: '2026-01-01T12:00:00Z', read_at: null
+                })).slice(start, end + 1)
+              })
+            };
+            return history;
+          }
           let changes, remove=false, filterId;
           const chain={select:()=>chain,order:()=>chain,limit:()=>chain,
             eq:(key,value)=>{if(key==='id') filterId=value;return chain;},
@@ -319,8 +330,38 @@ def authenticated_wishlist(page, base):
     expect(page.get_by_role("heading", name="Page record 13")).to_be_visible()
     page.get_by_role("searchbox", name="Search wishlist").fill("record 0")
     expect(page.locator("#wishlist-page-number")).to_have_text("Showing 1–1 of 1")
+    page.goto(base + "/account.html")
+    expect(page.locator("#account-notification-page")).to_have_text("Page 1 of 2")
+    expect(page.locator("#account-notification-list li")).to_have_count(20)
+    page.get_by_role("button", name="Next notifications").click()
+    expect(page.locator("#account-notification-list li")).to_have_count(1)
+    expect(page.locator("#account-notification-list")).to_contain_text("Notice record 20")
+    page.get_by_role("button", name="Previous notifications").click()
+    expect(page.locator("#account-notification-page")).to_have_text("Page 1 of 2")
     page.unroute("**/supabase-config.js")
-    print("Authenticated wishlist, registration prompt, failed import recovery, safe redirect, edit and removal passed.")
+    print("Authenticated wishlist, registration prompt, failed import recovery, safe redirect, edit, removal and account notification paging passed.")
+
+
+def published_content(page, base):
+    page.route("**/supabase-config.js", lambda route: route.fulfill(
+        content_type="text/javascript",
+        body="""window.supabaseClient = {
+          rpc: async name => name === 'get_published_store_content' ? { data: {
+            announcement: { title: '<b>Fixture announcement</b>', link: 'javascript:void(0)' },
+            featured: { title: 'Fixture feature', link: 'inventory.html', link_label: 'See fixture inventory' }
+          } } : { data: null }
+        };""",
+    ))
+    page.goto(base + "/")
+    announcement = page.locator('[data-store-content="announcement"]')
+    expect(announcement).to_contain_text("<b>Fixture announcement</b>")
+    expect(announcement.locator("a")).to_be_hidden()
+    expect(announcement.locator("b")).to_have_count(0)
+    expect(page.get_by_role("link", name="See fixture inventory")).to_have_attribute("href", base + "/inventory.html")
+    page.unroute("**/supabase-config.js")
+    page.reload()
+    expect(announcement).to_be_hidden()
+    print("Published content, safe links, literal text, and disconnected fallback passed.")
 
 
 def main():
@@ -340,6 +381,7 @@ def main():
             account_navigation(page, base)
             commerce_and_audio(page, base)
             authenticated_wishlist(page, base)
+            published_content(page, base)
             assert not errors, errors
             browser.close()
         server.shutdown()

@@ -121,7 +121,10 @@ function renderInventory() {
   });
   let emptyMessage = "";
   if (inventoryLoadState === "loading") inventoryResultsCount.textContent = "Loading inventory…";
-  else if (inventoryLoadState === "error") { inventoryResultsCount.textContent = "Inventory could not be loaded."; emptyMessage = "Check the Supabase connection and database permissions."; }
+  else if (inventoryLoadState === "unavailable" || inventoryLoadState === "error") {
+    inventoryResultsCount.textContent = "Online inventory is unavailable.";
+    emptyMessage = "Please try again later or contact the shop to check whether a record is in stock.";
+  }
   else if (!inventoryTotalCount) {
     inventoryResultsCount.textContent = query || inventoryFilter.value !== "all" ? "0 records found" : "0 records";
     emptyMessage = query
@@ -159,6 +162,13 @@ nextInventoryPage.addEventListener("click", () => { inventoryPage++; loadInvento
 refreshInventoryButton.addEventListener("click", loadInventory);
 
 async function loadInventory() {
+  if (!window.supabaseClient) {
+    inventoryLoadState = "unavailable";
+    inventoryImageBridgeStatus.hidden = true;
+    refreshInventoryButton.disabled = true;
+    renderInventory();
+    return;
+  }
   const requestId = ++inventoryRequestId;
   refreshInventoryButton.disabled = true;
   refreshInventoryButton.textContent = "Refreshing…";

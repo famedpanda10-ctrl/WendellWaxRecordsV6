@@ -1,0 +1,23 @@
+name: Storefront checks
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  storefront:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check JavaScript syntax
+        shell: bash
+        run: |
+          for file in *.js; do
+            node --check "$file" || exit 1
+          done
+      - name: Check storefront links and assets
+        run: python3 tests/check_site.py

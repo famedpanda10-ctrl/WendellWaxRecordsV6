@@ -59,7 +59,6 @@ function clearCheckoutAttempt() {
   } catch (error) {
     console.warn("Could not clear the saved checkout request key:", error);
   }
-  checkoutStatus.textContent = "Checkout was canceled. Your cart is still saved.";
 }
 
 function renderCartPage() {
@@ -314,3 +313,8 @@ checkoutForm.addEventListener("submit", async event => {
 });
 
 renderCartPage();
+if (new URLSearchParams(window.location.search).get("checkout") === "cancelled") {
+  checkoutStatus.textContent = window.supabaseClient
+    ? "You returned from checkout. Your cart is still saved, and you can continue when you’re ready."
+    : "Your cart is still saved. Online checkout is unavailable right now.";
+}

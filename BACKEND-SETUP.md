@@ -106,7 +106,7 @@ The frontend will call `create-checkout-session` with a JSON body like:
 }
 ```
 
-The function fetches actual product names, prices, online availability, and stock from Supabase. It creates an idempotent pending order and item snapshots, reserves stock atomically for 35 minutes, then returns a Stripe Checkout URL. Repeated requests with the same idempotency key reuse the same order/session. The frontend redirects the customer to Stripe.
+The function fetches actual product names, prices, online availability, and stock from Supabase. It creates an idempotent pending order and item snapshots, reserves stock atomically for 35 minutes, then returns a Stripe Checkout URL. Repeated requests with the same idempotency key reuse the same order/session. The frontend redirects the customer to Stripe. If the customer returns using Stripe’s cancel link, the cart remains saved and a retry can reopen the existing session. Checkout creates a new attempt after the server reports that the previous attempt expired.
 
 Stripe sends payment events to `stripe-webhook`. The webhook verifies the signature and calls `complete_paid_store_order_v2`, which checks the stored Stripe session, authoritative order total, and currency before atomically consuming reserved inventory. Duplicate deliveries do not deduct stock twice. Expired and failed sessions release their reservations. Run `select public.release_stale_checkout_reservations(100);` periodically from a trusted server-side scheduler to clean up reservations left behind when session creation failed before its ID was recorded; do not call this from the browser.
 

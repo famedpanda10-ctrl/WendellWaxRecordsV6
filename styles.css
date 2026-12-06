@@ -306,14 +306,9 @@
 }
 
 .main-nav > .account-nav-link {
-  min-width: 44px;
+  gap: 7px;
   min-height: 44px;
   border-color: var(--deep);
-  color: var(--deep);
-  background: var(--paper);
-}
-.main-nav > .account-nav-link:is(:hover, :focus-visible),
-.main-nav > .account-nav-link.is-owner {
   color: white;
   background: var(--deep);
 }
@@ -330,7 +325,7 @@
   position: absolute;
   left: 50%;
   transform: translateX(-50%);
-  border: 2px solid currentColor;
+  background: currentColor;
 }
 .account-nav-icon::before {
   top: 1px;
@@ -344,10 +339,8 @@
   height: 8px;
   border-radius: 9px 9px 4px 4px;
 }
-.account-nav-label { display: none; }
 .site-header.nav-collapsed .main-nav.open > .account-nav-link {
   display: flex;
   align-items: center;
   gap: .6rem;
 }
-.site-header.nav-collapsed .account-nav-label { display: inline; }

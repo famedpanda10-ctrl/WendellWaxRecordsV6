@@ -113,6 +113,7 @@ For guest Stripe checkout, also apply the commerce migrations in this order afte
 2. `supabase/migrations/202611300001_checkout_service_role_grants.sql`.
 3. `supabase/migrations/202612050001_checkout_reservations_and_idempotency.sql`.
 4. `supabase/migrations/202612050002_public_form_policy_hardening.sql`.
+5. `supabase/migrations/202612050003_checkout_session_binding.sql`.
 
 The third migration adds reserved-stock tracking and payment validation; the fourth hardens public-form insert policies. Both are additive and do not reset existing data. Apply them before deploying the updated checkout and webhook functions. Review `BACKEND-SETUP.md` for Stripe secrets, CORS origins, webhook subscriptions, and required scheduled cleanup.
 

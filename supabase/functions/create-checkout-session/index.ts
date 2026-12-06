@@ -412,30 +412,12 @@ Deno.serve(async (req: Request) => {
         "Stripe did not return a checkout URL.",
       );
     }
-    // Save Stripe session ID.
-    const { error: updateError } = await supabase
-      .from("store_orders")
-      .update({
-        stripe_checkout_session_id: session.id,
-        updated_at: new Date().toISOString(),
-      })
-      .eq("id", orderId);
-
-    if (updateError) {
-      throw new Error(
-        `Order update failed: ${updateError.message}`,
-      );
-    }
-
-    const { error: reservationSessionError } = await supabase
-      .from("store_order_reservations")
-      .update({ stripe_checkout_session_id: session.id, updated_at: new Date().toISOString() })
-      .eq("order_id", orderId)
-      .eq("status", "reserved");
-    if (reservationSessionError) {
-      throw new Error(
-        `Reservation session update failed: ${reservationSessionError.message}`,
-      );
+    const { error: bindingError } = await supabase.rpc("bind_store_checkout_session", {
+      p_order_id: orderId,
+      p_checkout_session_id: session.id,
+    });
+    if (bindingError) {
+      throw new Error(`Checkout session binding failed: ${bindingError.message}`);
     }
 
     // Return checkout URL to the website.

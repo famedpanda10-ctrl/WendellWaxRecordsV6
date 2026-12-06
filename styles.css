@@ -351,3 +351,28 @@
   gap: .6rem;
 }
 .site-header.nav-collapsed .account-nav-label { display: inline; }
+
+/* Store Manager uses a gear, so the shortcut differs by shape as well as color. */
+.account-nav-link.is-owner .account-nav-icon::before {
+  top: 0;
+  width: 21px;
+  height: 21px;
+  border: 0;
+  border-radius: 0;
+  background: currentColor;
+  clip-path: polygon(
+    40% 0, 60% 0, 65% 16%, 74% 21%, 90% 17%, 100% 34%, 88% 46%, 88% 54%,
+    100% 66%, 90% 83%, 74% 79%, 65% 84%, 60% 100%, 40% 100%, 35% 84%,
+    26% 79%, 10% 83%, 0 66%, 12% 54%, 12% 46%, 0 34%, 10% 17%, 26% 21%, 35% 16%
+  );
+}
+.account-nav-link.is-owner .account-nav-icon::after {
+  top: 50%;
+  bottom: auto;
+  width: 8px;
+  height: 8px;
+  transform: translate(-50%, -50%);
+  border: 0;
+  border-radius: 50%;
+  background: var(--deep);
+}

@@ -78,6 +78,28 @@
         <img id="content-preview-image" alt="" width="240" hidden>
         <p id="content-preview-link"></p>
       </section>
+      <details class="account-panel">
+        <summary>Search and social preview metadata</summary>
+        <p>Download changes for the next site release. Blank fields use the site defaults.</p>
+        <form id="seo-export-form" class="admin-form">
+          <label for="seo-export-page"><span>Page</span><select id="seo-export-page" name="page">
+            <option value="index.html">Home</option><option value="inventory.html">Inventory</option>
+            <option value="merch.html">Merch</option><option value="ziggy-recommends.html">Ziggy’s Picks</option>
+            <option value="ziggy-loves.html">Ziggy Loves</option><option value="parody-covers.html">Parody Covers</option>
+            <option value="after-party.html">After Party</option><option value="the-owners.html">The Owners</option>
+            <option value="visit.html">Visit</option>
+          </select></label>
+          <label>Page title<input name="title" maxlength="120"></label>
+          <label>Search description<textarea name="description" maxlength="200" rows="2"></textarea></label>
+          <label>Social preview description<textarea name="sharing" maxlength="200" rows="2"></textarea></label>
+          <label>Social image URL<input type="url" name="image" maxlength="1800"></label>
+          <label>Social image description<input name="alt" maxlength="240"></label>
+          <label>Image width in pixels<input type="number" name="width" min="1" max="12000"></label>
+          <label>Image height in pixels<input type="number" name="height" min="1" max="12000"></label>
+          <div class="wide admin-actions"><button class="admin-button" type="submit">Download page metadata</button></div>
+          <p class="wide" id="seo-export-status" role="status"></p>
+        </form>
+      </details>
     </section>
     <section class="admin-panel admin-hidden" id="music-manager"><h2>Music playlist</h2><form id="music-form" class="admin-form"><input type="hidden" id="track-id"><label>Track title<input id="track-title" required maxlength="120"></label><label>Artist<input id="track-artist" required maxlength="120"></label><label class="wide">Audio file (MP3, M4A, or OGG)<input id="track-file" type="file" accept="audio/mpeg,audio/mp4,audio/ogg,audio/wav,audio/x-wav"></label><label class="wide">Track artwork<input id="track-image" type="file" accept="image/jpeg,image/png,image/webp,image/avif"></label><label>Track order<input id="track-order" type="number" min="0" step="1" value="0"></label><label>Active<select id="track-active"><option value="true">Yes</option><option value="false">No</option></select></label><div class="wide admin-actions"><button class="admin-button" type="submit">Save track</button><button class="admin-button secondary" type="button" id="track-clear">Clear form</button></div></form><p class="admin-note">Upload audio files you own or have permission to stream. Images are limited to 10 MB and audio files to 50 MB.</p><div class="admin-list" id="music-list"></div></section>
   </section>

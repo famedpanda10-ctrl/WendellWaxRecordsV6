@@ -32,7 +32,7 @@ function updateProductMetadata(product) {
     `Shop ${productName} at Wendell Wax Records.`,
     product.format ? `Format: ${product.format}.` : "",
     product.condition ? `Condition: ${product.condition}.` : "",
-    availableQuantity > 0 ? "In stock." : "Currently unavailable.",
+    availableQuantity > 0 && product.is_available_online === false ? "Available in store." : "",
     product.description || ""
   ]
     .filter(Boolean)
@@ -46,8 +46,6 @@ function updateProductMetadata(product) {
   const imageUrl = getProductImageUrl(product.image_url);
 
   document.title = title;
-  setMetadata('meta[name="robots"]', "content", "index, follow");
-  setMetadata('link[rel="canonical"]', "href", canonicalUrl);
   setMetadata('meta[name="description"]', "content", description);
   setMetadata('meta[property="og:title"]', "content", title);
   setMetadata('meta[property="og:description"]', "content", description);
@@ -65,41 +63,9 @@ function updateProductMetadata(product) {
   const imageTypeMeta = document.querySelector('meta[property="og:image:type"]');
   if (imageTypeMeta) imageTypeMeta.content = imageType;
 
-  const numericPrice = Number(product.price);
-  const hasPrice = product.price !== null &&
-    product.price !== "" &&
-    Number.isFinite(numericPrice) &&
-    Math.round(numericPrice * 100) >= 50;
   setMetadata('meta[name="twitter:title"]', "content", title);
   setMetadata('meta[name="twitter:description"]', "content", description);
   setMetadata('meta[name="twitter:image"]', "content", imageUrl);
-
-  const schema = {
-    "@context": "https://schema.org",
-    "@type": "Product",
-    name: product.title || "Record",
-    description,
-    image: [imageUrl],
-    brand: { "@type": "Brand", name: "Wendell Wax Records" },
-    url: canonicalUrl,
-    offers: !hasPrice
-      ? undefined
-      : {
-        "@type": "Offer",
-        priceCurrency: "USD",
-        price: numericPrice.toFixed(2),
-        availability: availableQuantity > 0 && product.is_available_online === true
-          ? "https://schema.org/InStock"
-          : "https://schema.org/OutOfStock",
-        url: canonicalUrl
-      }
-  };
-  document.querySelector("#product-json-ld")?.remove();
-  const schemaScript = document.createElement("script");
-  schemaScript.id = "product-json-ld";
-  schemaScript.type = "application/ld+json";
-  schemaScript.textContent = JSON.stringify(schema);
-  document.head.append(schemaScript);
 }
 
 function showRecentlyViewed(product) {

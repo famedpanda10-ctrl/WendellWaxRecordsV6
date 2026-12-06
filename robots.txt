@@ -1,6 +1,4 @@
 User-agent: *
-Disallow: /WendellWaxRecordsV6/admin.html
-Disallow: /WendellWaxRecordsV6/cart.html
-Disallow: /WendellWaxRecordsV6/checkout-success.html
+Allow: /
 
 Sitemap: https://famedpanda10-ctrl.github.io/WendellWaxRecordsV6/sitemap.xml

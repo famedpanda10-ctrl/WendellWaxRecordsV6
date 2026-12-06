@@ -1,4 +1,5 @@
 """Check that local links and asset references resolve under GitHub Pages."""
+import json
 import re
 from html.parser import HTMLParser
 from pathlib import Path
@@ -6,7 +7,8 @@ from xml.etree import ElementTree
 from urllib.parse import unquote, urljoin, urlsplit
 
 ROOT = Path(__file__).resolve().parents[1]
-BASE = "https://example.test/WendellWaxRecordsV6/"
+BASE = json.loads((ROOT / "site-seo.json").read_text(encoding="utf-8"))["base_url"]
+SITE = urlsplit(BASE)
 
 
 class Page(HTMLParser):
@@ -21,7 +23,7 @@ class Page(HTMLParser):
         for name in ("href", "src", "data-full-art"):
             if attrs.get(name):
                 self.references.append(attrs[name])
-        for candidate in (attrs.get("srcset") or "").split(","):
+        for candidate in (attrs.get("srcset") or attrs.get("imagesrcset") or "").split(","):
             parts = candidate.split()
             if parts:
                 self.references.append(parts[0])
@@ -38,17 +40,13 @@ for stylesheet in ROOT.glob("*.css"):
     references[stylesheet] = re.findall(r"""url\(\s*['"]?([^'"\s)]+)""", stylesheet.read_text(encoding="utf-8"))
 sitemap = ROOT / "sitemap.xml"
 sitemap_urls = ElementTree.parse(sitemap).getroot().findall(".//{*}loc")
-references[sitemap] = [
-    urlsplit(entry.text or "").path.removeprefix(urlsplit(BASE).path) or "./"
-    for entry in sitemap_urls
-]
+references[sitemap] = [entry.text or "" for entry in sitemap_urls]
 for path, entry_urls in references.items():
     for reference in entry_urls:
-        original = urlsplit(reference)
-        if original.scheme or original.netloc:
-            continue
         url = urlsplit(urljoin(BASE + path.name, reference))
-        prefix = urlsplit(BASE).path
+        if (url.scheme, url.netloc) != (SITE.scheme, SITE.netloc):
+            continue
+        prefix = SITE.path
         if not url.path.startswith(prefix):
             failures.append(f"{path.name}: leaves the GitHub Pages project path: {reference}")
             continue

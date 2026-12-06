@@ -71,3 +71,20 @@ Lighthouse 12.8.2 ran against the homepage on a local static server with headles
 These measurements are laboratory results for the homepage. The mobile performance score meets the target in both runs. LCP remains 0.1–0.2 seconds above the target. Field INP and live service latency require real traffic or a connected test deployment.
 
 Browser fixtures cover public content rendering, unsafe URL rejection, static fallback and notification history paging. PGlite exercises owner permissions and draft isolation, plus a wishlist page query after inserting 2,000 unrelated inventory listings. That query completed in about 204 ms in one local run. Real inventory distribution, worker throughput, and concurrent usage require measurement in an isolated Supabase project before enabling a scheduler.
+
+## Search visibility comparison
+
+Two alternating Lighthouse 12.8.2 mobile runs per version against the same local static server, with default simulated mobile throttling and headless Chromium. The baseline was `33c4cb6`. Reports identified the homepage hero as LCP and showed a longer render delay than image transfer. The revised homepage prioritizes the hero and starts the local fonts earlier. A trial that only moved up the hero request scored 93–94 with 2.9 s LCP, so it was superseded by the font preload change.
+
+| Metric | Baseline 1 | Baseline 2 | Revised 1 | Revised 2 |
+|---|---:|---:|---:|---:|
+| Performance | 94 | 95 | 96 | 96 |
+| LCP | 2.8 s | 2.7 s | 2.7 s | 2.7 s |
+| Accessibility / Best Practices / SEO | 100 / 100 / 100 | 100 / 100 / 100 | 100 / 100 / 100 | 100 / 100 / 100 |
+| CLS | 0 | 0 | 0 | 0 |
+| Total Blocking Time | 0 ms | 0 ms | 0 ms | 0 ms |
+| Transfer | 371 KiB | 371 KiB | 372 KiB | 372 KiB |
+
+The revised builds pass the 95 performance target and remain 0.2 seconds above the LCP goal in this comparison. These results describe technical lab audits, independently of actual Google indexing, field performance, or search ranking.
+
+The storefront workflow also checks generated metadata and sitemap consistency, private routes, structured-data fields, social image references, and the offline catalog using temporary synthetic fixtures. Playwright verifies that a populated live-detail fixture retains `noindex` and that the owner metadata editor downloads the selected page’s fields.

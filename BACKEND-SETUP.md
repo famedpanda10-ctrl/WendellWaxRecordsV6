@@ -38,6 +38,21 @@ If SQL reports an error, stop and resolve it before deploying functions. Do not 
 
 After the commerce migration succeeds, run `supabase/migrations/202611300001_checkout_service_role_grants.sql`, followed by `supabase/migrations/202612050001_checkout_reservations_and_idempotency.sql` and `supabase/migrations/202612050002_public_form_policy_hardening.sql`. The checkout migration adds stock reservations, checkout idempotency, payment-total checks, and server-only reservation functions. The form-policy migration restricts public inserts to new submissions, binds optional user IDs to the signed-in user, bounds text and photo metadata, and revokes the unused legacy payment RPC. These migrations are additive and do not reset existing data. Do not rerun a migration already applied to the database.
 
+Apply `supabase/migrations/202612050003_checkout_session_binding.sql` next, in the same **Supabase Dashboard → SQL Editor → New query**. It makes session binding atomic and changes browser order access to read-only under the existing row policies. The trusted checkout and webhook retain their database access. Deploy the updated checkout function after this migration is applied.
+
+### Verify the intended project from PowerShell
+
+In the intended existing Supabase project, open **Connect** for the Project URL and **Settings → API Keys** for the browser publishable key. From VS Code's PowerShell terminal, run a read-only request before entering the two values in `supabase-config.js`:
+
+```powershell
+$projectUrl = (Read-Host "Project URL").TrimEnd('/')
+$publishableKey = Read-Host "Browser publishable key"
+if (-not $publishableKey.StartsWith('sb_publishable_')) { throw "Use the browser publishable key from Supabase API Keys." }
+Invoke-RestMethod -Uri "$projectUrl/rest/v1/inventory_items?select=id&limit=1" -Headers @{ apikey = $publishableKey }
+```
+
+An empty array is a successful response for an empty catalogue. A permissions or missing-table error needs investigation in that same project. Keep secret keys in Edge Function settings.
+
 ## 4. Configure Stripe
 
 Create a Stripe account and use Test mode first.

@@ -142,7 +142,7 @@
 
 .home-discover .home-section-heading,
 .home-stories {
-  max-width: 62rem;
+  max-width: 54rem;
   margin-inline: auto;
 }
 
@@ -161,7 +161,7 @@
 
 .home-story img {
   width: 100%;
-  height: clamp(8.5rem, 16vw, 12rem);
+  height: clamp(6.5rem, 11vw, 9rem);
   padding: .65rem;
   object-fit: contain;
   background: #c3cfbd;

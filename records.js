@@ -7,10 +7,12 @@ window.WendellRecords = (() => {
   let session = null;
   let saved = new Set();
   let pending = null;
+  let authReady = !db?.auth?.onAuthStateChange;
+  let pendingRecent = null;
 
-  function readKey(key) {
+  function readKey(key, storage = localStorage) {
     try {
-      const items = JSON.parse(localStorage.getItem(key) || "[]");
+      const items = JSON.parse(storage.getItem(key) || "[]");
       if (!Array.isArray(items)) return [];
       const unique = new Map();
       for (const item of items.slice(0, 100)) {
@@ -32,11 +34,17 @@ window.WendellRecords = (() => {
 
   function remember(record) {
     if (!validId(record?.id)) return;
+    if (!authReady) {
+      pendingRecent = record;
+      return;
+    }
     try {
-      localStorage.setItem(recentKey, JSON.stringify([
+      const key = session?.user?.id ? `${recentKey}:${session.user.id}` : recentKey;
+      const storage = session?.user?.id ? sessionStorage : localStorage;
+      storage.setItem(key, JSON.stringify([
         { id: record.id.toLowerCase(), title: String(record.title || "Untitled record").slice(0, 240),
           artist: String(record.artist || "").slice(0, 160) },
-        ...readKey(recentKey).filter(item => item.id !== record.id.toLowerCase())
+        ...readKey(key, storage).filter(item => item.id !== record.id.toLowerCase())
       ].slice(0, 5)));
     } catch {
       // Recent history is optional when browser storage is unavailable.
@@ -51,6 +59,14 @@ window.WendellRecords = (() => {
   }
 
   async function importLegacy(userId) {
+    if (!readKey(legacyKey).length) return { count: 0 };
+    // Keep browser saves until an exclusive claim and database confirmation succeed.
+    if (!navigator.locks) return { count: 0, failed: true };
+    return navigator.locks.request("wendell-wishlist-import", () => importClaimedLegacy(userId))
+      .catch(() => ({ count: 0, failed: true }));
+  }
+
+  async function importClaimedLegacy(userId) {
     const legacy = readKey(legacyKey);
     if (!legacy.length) return { count: 0 };
     try {
@@ -90,6 +106,11 @@ window.WendellRecords = (() => {
   if (db?.auth?.onAuthStateChange) {
     db.auth.onAuthStateChange((_event, nextSession) => {
       session = nextSession;
+      authReady = true;
+      if (pendingRecent) {
+        remember(pendingRecent);
+        pendingRecent = null;
+      }
       saved = new Set();
       refresh();
       const userId = nextSession?.user?.id;
@@ -140,6 +161,7 @@ window.WendellRecords = (() => {
         if (wasSaved) saved.delete(id);
         else saved.add(id);
         refresh();
+        window.dispatchEvent(new Event("wendell-wishlist-change"));
         if (status) status.textContent = wasSaved ? "Record removed from your wishlist." : "Record saved to your wishlist.";
       } catch {
         if (status) status.textContent = "Your wishlist could not be updated. Please try again.";
@@ -150,5 +172,6 @@ window.WendellRecords = (() => {
     return control;
   }
 
-  return { validId, remember, recent: () => readKey(recentKey), accountUrl, importLegacy, saveProduct, button };
+  return { validId, remember, recent: () => session?.user?.id
+    ? readKey(`${recentKey}:${session.user.id}`, sessionStorage) : readKey(recentKey), accountUrl, importLegacy, saveProduct, button };
 })();

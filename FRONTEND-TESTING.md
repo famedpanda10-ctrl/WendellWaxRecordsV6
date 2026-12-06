@@ -11,7 +11,7 @@ npm install --prefix "$env:TEMP/wwr-browser" --no-audit --no-fund --save-exact a
 $env:WWR_AXE_PATH = "$env:TEMP/wwr-browser/node_modules/axe-core/axe.min.js"
 python tests/browser_storefront.py
 python tests/check_site.py
-node --test tests/checkout-body.test.mjs
+node --test tests/*.test.mjs
 ```
 
 The route matrix covers 320, 375, 390, 768, 1024, 1280, 1440 and 1920 px. Axe covers the WCAG 2.2 AA rules supported by the tool. It is one part of accessibility verification. Retest with real devices, zoom, assistive technology and human review before claiming compliance.
@@ -36,3 +36,19 @@ Lighthouse 12.8.2, headless Chromium, default mobile throttling, one run per bui
 The performance score and LCP still miss the targets of 95 and 2.5 s. No field INP measurement was collected. Production hosting and device performance require separate measurement.
 
 Online checkout remains disabled. These checks do not connect to Supabase, Stripe, Fourthwall, Printify or hosted authentication.
+
+## Wishlist refinement check
+
+Local mobile Lighthouse 12.8.2 against the homepage, with the same headless Chromium and default throttling for each run. The baseline was main at `66dd2d2`.
+
+| Metric | Baseline | Refinement |
+| --- | ---: | ---: |
+| Performance | 87 | 87 |
+| Accessibility | 100 | 100 |
+| Best Practices | 100 | 100 |
+| SEO | 100 | 100 |
+| Largest Contentful Paint | 3.5 s | 3.5 s |
+| Layout shift | 0 | 0 |
+| Transferred | 468 KiB | 469 KiB |
+
+No field INP was collected. Hosted authentication, scheduling and external integrations require separate verification.

@@ -22,7 +22,7 @@ jobs:
       - name: Check storefront links and assets
         run: python3 tests/check_site.py
       - name: Test checkout request parsing
-        run: node --test tests/checkout-body.test.mjs
+        run: node --test tests/*.test.mjs
       - name: Test migrations and database permissions
         run: npx --yes deno@2.6.0 run --no-lock --allow-read tests/database-permissions.mjs
   browser:

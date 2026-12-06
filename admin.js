@@ -6,6 +6,8 @@ const status = $('admin-status');
 let inventoryCache = [];
 let musicCache = [];
 let overviewRequest = 0;
+let demandRequest = 0;
+let demandRows = [];
 let managerSessionRequest = 0;
 const MAX_IMAGE_SIZE = 10 * 1024 * 1024;
 const MAX_AUDIO_SIZE = 50 * 1024 * 1024;
@@ -86,6 +88,7 @@ function fillInventory(item) {
   $('item-genre').value = item.genre || ''; $('item-sku').value = item.sku || '';
   $('item-online').value = String(item.is_available_online !== false);
   $('item-condition').value = item.condition || ''; $('item-color').value = item.cover_color || '#c36c4c';
+  $('item-image-urls').value = (item.additional_image_urls || []).join('\n');
   $('item-tracks').value = (item.track_listing || []).join('\n');
   $('item-description').value = item.description || ''; $('item-featured').value = String(!!item.featured);
   window.scrollTo({top: $('inventory-manager').offsetTop, behavior:'smooth'});
@@ -174,6 +177,10 @@ async function checkSession() {
   }
   if (!allowed) {
     overviewRequest++;
+    demandRequest++;
+    demandRows = [];
+    $('inventory-history-list').replaceChildren();
+    $('demand-export').disabled = true;
     $('overview-results').hidden = true;
     for (const id of ['overview-inventory', 'overview-orders', 'overview-recent', 'overview-trend', 'overview-demand']) $(id).replaceChildren();
   }
@@ -202,6 +209,13 @@ $('inventory-form').addEventListener('submit', async event => {
     if (quantity < Number(existing?.reserved_quantity ?? 0)) {
       throw new Error('Quantity cannot be lower than the number of copies currently reserved.');
     }
+    const photos = [...new Set($('item-image-urls').value.split(/\r?\n/).map(value => value.trim()).filter(Boolean))];
+    if (photos.length > 6 || photos.some(value => {
+      try {
+        const url = new URL(value);
+        return url.protocol !== 'https:' || Boolean(url.username || url.password) || value.length > 1800;
+      } catch { return true; }
+    })) throw new Error('Enter up to six valid HTTPS image URLs.');
     const tracks = $('item-tracks').value.split(/\r?\n/).map(track => track.trim()).filter(Boolean);
     if (tracks.length > 100 || tracks.some(track => track.length > 200)) {
       throw new Error('Enter no more than 100 tracks, each up to 200 characters.');
@@ -212,7 +226,7 @@ $('inventory-form').addEventListener('submit', async event => {
       : existing?.image_path || null;
     if (imageFile) uploadedImagePath = imagePath;
     const payload = {
-      title, artist, price, quantity, track_listing: tracks,
+      title, artist, price, quantity, track_listing: tracks, additional_image_urls: photos,
       genre: $('item-genre').value.trim() || null,
       sku: $('item-sku').value.trim() || null,
       is_available_online: $('item-online').value === 'true',
@@ -330,16 +344,56 @@ async function loadOverview() {
     renderOverviewList($('overview-trend'), trend.map(day => `${day.day} · ${usd.format(day.cents / 100)}`), 'No paid orders in this period.');
     output.hidden = false;
     status.textContent = '';
-    renderOverviewList($('overview-demand'), [], 'Loading wishlist demand…');
-    const demand = await db.rpc('store_wishlist_demand');
-    if (request !== overviewRequest) return;
-    renderOverviewList($('overview-demand'), (demand.data || []).map(item =>
-      `${item.kind} · ${item.label} · ${item.customers} tracking`),
-    demand.error ? 'Wishlist demand is unavailable.' : 'No tracking requests yet.');
+    await loadWishlistDemand();
   } catch (error) {
     if (request !== overviewRequest) return;
     status.textContent = error.code === '42501' ? 'Store owner access is required.' : 'The overview could not be loaded. Try refreshing.';
   }
+}
+
+async function loadWishlistDemand() {
+  const request = ++demandRequest;
+  const list = $('overview-demand');
+  demandRows = [];
+  $('demand-export').disabled = true;
+  renderOverviewList(list, [], 'Loading wishlist demand…');
+  try {
+    const { data, error } = await db.rpc('store_wishlist_demand_report', {
+      p_search: $('demand-search').value.trim(), p_days: Number($('demand-days').value)
+    });
+    if (request !== demandRequest) return;
+    if (error) throw error;
+    demandRows = data || [];
+    renderOverviewList(list, demandRows.map(item => [
+      item.kind, item.label, `${item.customers} tracking`,
+      item.last_seven_days == null ? null : `${item.last_seven_days} added in the past week`,
+      item.waiting_customers == null ? null : `${item.waiting_customers} waiting`,
+      item.minimum_budget == null ? null : `${usd.format(item.minimum_budget)}–${usd.format(item.maximum_budget)} budget`
+    ].filter(Boolean).join(' · ')), 'No grouped tracking requests match this search.');
+    $('demand-export').disabled = !demandRows.length;
+  } catch {
+    if (request === demandRequest) renderOverviewList(list, [], 'Wishlist demand is unavailable.');
+  }
+}
+
+$('demand-form').addEventListener('submit', event => {
+  event.preventDefault();
+  loadWishlistDemand();
+});
+
+$('demand-export').addEventListener('click', () => {
+  const fields = ['kind','label','customers','last_seven_days','waiting_customers','minimum_budget','maximum_budget'];
+  const rows = [fields.join(','), ...demandRows.map(item => fields.map(key => csvCell(item[key])).join(','))];
+  downloadCsv(rows, 'wendell-wishlist-demand.csv');
+});
+
+function downloadCsv(rows, filename) {
+  const url = URL.createObjectURL(new Blob([rows.join('\r\n')], { type: 'text/csv;charset=utf-8' }));
+  const download = document.createElement('a');
+  download.href = url;
+  download.download = filename;
+  download.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 function csvCell(value) {
@@ -367,12 +421,7 @@ async function exportInventory() {
       for (const item of data) rows.push(columns.map(column => csvCell(item[column])).join(','));
       offset += data.length;
     }
-    const url = URL.createObjectURL(new Blob([rows.join('\r\n')], { type: 'text/csv;charset=utf-8' }));
-    const download = document.createElement('a');
-    download.href = url;
-    download.download = 'wendell-wax-inventory.csv';
-    download.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    downloadCsv(rows, 'wendell-wax-inventory.csv');
     message(`Exported ${offset} inventory listings.`);
   } catch {
     message('The inventory export could not be prepared. Please try again.');
@@ -403,3 +452,93 @@ if (db) {
   $('login-form').querySelector('button[type="submit"]').disabled = true;
   message('Store Manager is unavailable until Supabase is connected.', $('login-status'));
 }
+
+let importRows = [];
+let inventoryPreviewRequest = 0;
+$('inventory-import-file').addEventListener('change', () => {
+  inventoryPreviewRequest++;
+  importRows = [];
+  $('inventory-import-rows').replaceChildren();
+  $('inventory-import-confirm').disabled = true;
+});
+$('inventory-import-preview').addEventListener('click', async () => {
+  const request = ++inventoryPreviewRequest;
+  importRows = [];
+  $('inventory-import-confirm').disabled = true;
+  const file = $('inventory-import-file').files[0];
+  try {
+    if (!file || file.size > 250000) throw new Error('Choose a CSV under 250 KB.');
+    const { parseInventoryCsv } = await import('./inventory-import.mjs');
+    const rows = parseInventoryCsv(await file.text());
+    if (request !== inventoryPreviewRequest) return;
+    importRows = rows;
+    renderOverviewList($('inventory-import-rows'), rows.slice(0, 10).map(row =>
+      `${row.title} · ${row.sku || 'No SKU'} · ${row.quantity} units`), '');
+    message(`Validated ${rows.length} records. Showing the first ${Math.min(10, rows.length)}. Import creates new listings only.`);
+    $('inventory-import-confirm').disabled = false;
+  } catch (error) {
+    if (request === inventoryPreviewRequest) message(error.message);
+  }
+});
+$('inventory-import-confirm').addEventListener('click', async event => {
+  if (!importRows.length) return;
+  const control = event.currentTarget;
+  control.disabled = true;
+  try {
+    const { error } = await db.from('inventory_items').insert(importRows);
+    if (error) throw error;
+    const count = importRows.length;
+    importRows = [];
+    $('inventory-import-file').value = '';
+    $('inventory-import-rows').replaceChildren();
+    message(`Imported ${count} records.`);
+    await refreshLists();
+  } catch (error) {
+    message(importRows.length ? `Import failed: ${error.message}` : 'Records imported. The inventory list could not be refreshed.');
+  } finally {
+    control.disabled = !importRows.length;
+  }
+});
+$('inventory-bulk-apply').addEventListener('click', async event => {
+  const skus = [...new Set($('inventory-bulk-skus').value.split(/\r?\n/).map(value => value.trim()).filter(Boolean))];
+  if (!skus.length || skus.length > 50 || skus.some(sku => sku.length > 80)) {
+    message('Enter 1 to 50 exact SKUs, one per line.');
+    return;
+  }
+  const online = $('inventory-bulk-online').value === 'true';
+  if (!confirm(`Set inventory matching these ${skus.length} exact SKUs to ${online ? 'available online' : 'in-store only'}?`)) return;
+  const control = event.currentTarget;
+  control.disabled = true;
+  try {
+    const { data, error } = await db.from('inventory_items').update({is_available_online: online}).in('sku', skus).select('sku');
+    if (error) throw error;
+    message(`Updated ${data.length} listings. ${skus.length - data.length} SKUs were not matched.`);
+    await refreshLists();
+  } catch (error) {
+    message(error.message || 'Bulk availability update failed.');
+  } finally {
+    control.disabled = false;
+  }
+});
+
+$('inventory-history-refresh').addEventListener('click', async event => {
+  const sessionRequest = managerSessionRequest;
+  const control = event.currentTarget;
+  const list = $('inventory-history-list');
+  control.disabled = true;
+  try {
+    const { data, error } = await db.from('inventory_change_history')
+      .select('id,listing_title,operation,before_stock,after_stock,created_at')
+      .order('created_at', {ascending: false}).order('id',{ascending:false}).limit(30);
+    if (sessionRequest !== managerSessionRequest) return;
+    if (error) throw error;
+    const summarize = stock => stock
+      ? `${stock.quantity} units (${stock.reserved} reserved), ${stock.price == null ? 'unpriced' : usd.format(stock.price)}, ${stock.online ? 'online' : 'in-store only'}`
+      : '—';
+    renderOverviewList(list, data.map(row => `${new Date(row.created_at).toLocaleString()} · ${row.listing_title} · ${row.operation.toLowerCase()} · ${summarize(row.before_stock)} → ${summarize(row.after_stock)}`), 'No changes recorded yet.');
+  } catch {
+    if (sessionRequest === managerSessionRequest) renderOverviewList(list, [], 'Inventory history is unavailable.');
+  } finally {
+    control.disabled = false;
+  }
+});

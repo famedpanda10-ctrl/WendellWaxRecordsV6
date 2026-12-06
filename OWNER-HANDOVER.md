@@ -37,3 +37,11 @@ python -m http.server 3000
 | Printify | Paste the published HTTPS storefront URL into `printifyShopUrl` in `shop-config.js`. | Verify the public shop and its separate checkout before publishing the link. A Printify API token is unnecessary for this link. |
 
 Supabase can go live while Stripe checkout remains off. The checkout switch controls the website UI; an already deployed checkout Edge Function has its own configuration. Fourthwall remains available while Printify is being prepared. No database migration is required for these placeholders.
+
+## Wishlist refinement and inventory operations
+
+- Apply migration `202612050006_wishlist_refinement.sql` after `202612050005_intelligent_wishlist.sql` in the intended project's SQL Editor. Verify on an isolated project before publishing. No new environment variables are required.
+- In **Store Manager → Overview**, search grouped wishlist demand, pick a date range and export the returned aggregates. Waiting counts reflect the latest recorded match checks.
+- In **Manage inventory**, preview a CSV before importing new listings. Import accepts 1–100 rows, requires a title, rejects duplicate SKUs and defaults new listings to in-store only unless the file explicitly sets online availability. Bulk availability uses 1–50 exact SKUs and requires confirmation.
+- Add up to six additional HTTPS image URLs while editing a product. The first image and upload flow continue to use the existing cover field. The **Inventory change history** shows the most recent 30 recorded changes to price, stock, reservations or online availability after the migration.
+- Keep scheduled notifications and online checkout off until the integrations are approved. See [Supabase setup](SUPABASE-SETUP.md) for the scheduler command and activation checks.

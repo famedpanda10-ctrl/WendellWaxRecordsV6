@@ -10,8 +10,8 @@ function getProductImageUrl(value) {
       ? value
       : PRODUCT_IMAGE_FALLBACK;
     const url = new URL(imageUrl, window.location.href);
-    return url.protocol === "https:" ||
-      (url.protocol === "http:" && url.origin === window.location.origin)
+    return !url.username && !url.password && (url.protocol === "https:" ||
+      (url.protocol === "http:" && url.origin === window.location.origin))
       ? url.href
       : PRODUCT_IMAGE_FALLBACK;
   } catch {
@@ -130,7 +130,7 @@ async function loadProduct() {
   try {
     const { data, error } = await window.supabaseClient
       .from("inventory_items")
-      .select("id, title, artist, description, price, quantity, reserved_quantity, condition, format, genre, image_url, is_available_online")
+      .select("id, title, artist, description, price, quantity, reserved_quantity, condition, format, genre, image_url, additional_image_urls, is_available_online")
       .eq("id", productId)
       .maybeSingle();
     if (error) throw error;
@@ -181,7 +181,27 @@ async function loadProduct() {
         image.parentElement.classList.add("product-detail-art-empty");
       }
     };
-    image.src = getProductImageUrl(data.image_url);
+    const photos = [...new Set([data.image_url, ...(data.additional_image_urls || [])]
+      .filter(Boolean).map(getProductImageUrl).filter(url => url !== PRODUCT_IMAGE_FALLBACK))];
+    image.src = photos[0] || PRODUCT_IMAGE_FALLBACK;
+    const options = document.querySelector("#product-image-options");
+    options.hidden = photos.length < 2;
+    if (photos.length >= 2) photos.forEach((src, index) => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "record-action";
+      button.textContent = `Photo ${index + 1}`;
+      button.setAttribute("aria-pressed", String(index === 0));
+      button.addEventListener("click", () => {
+        options.querySelectorAll("button").forEach(option => option.setAttribute("aria-pressed", String(option === button)));
+        zoom.disabled = true;
+        image.hidden = false;
+        image.parentElement.classList.remove("product-detail-art-empty");
+        image.alt = `${data.title || "Record"} · photo ${index + 1}`;
+        image.src = src;
+      });
+      options.append(button);
+    });
     statusElement.hidden = true;
     detailElement.hidden = false;
     const share = document.querySelector("#product-copy-link");

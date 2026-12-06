@@ -149,7 +149,7 @@ def commerce_and_audio(page, base):
             const id = new URLSearchParams(location.search).get('id') || '{PRODUCT_ID}';
             const row = {{id,title:id==='{PRODUCT_ID}'?'Fixture record':'Second fixture record',
               artist:'Fixture artist',price:10,quantity:2,reserved_quantity:0,
-              format:'Vinyl',condition:'Used',is_available_online:true,image_url:'assets/wwr-logo-small.webp'}};
+              format:'Vinyl',condition:'Used',is_available_online:true,image_url:'assets/wwr-logo-small.webp',additional_image_urls:['assets/people/ziggy-small.webp']}};
             const q={{then(resolve){{return Promise.resolve({{data:[row],count:1}}).then(resolve);}}}};
             for(const method of ['select','or','gte','eq','order','range'])q[method]=()=>q;
             q.maybeSingle=async()=>({{data:row}});
@@ -164,6 +164,10 @@ def commerce_and_audio(page, base):
     expect(page).to_have_url(base + f"/account.html?return=wishlist&save={PRODUCT_ID}")
     expect(page.locator("#account-status")).to_contain_text("Record accounts are being set up")
     page.goto(base + f"/product.html?id={PRODUCT_ID}")
+    photo = page.get_by_role("button", name="Photo 2")
+    photo.click()
+    expect(photo).to_have_attribute("aria-pressed", "true")
+    expect(page.locator("#product-image")).to_have_attribute("src", base + "/assets/people/ziggy-small.webp")
     zoom = page.get_by_role("button", name="Enlarge cover art")
     zoom.click()
     expect(page.get_by_role("dialog", name="Artwork viewer")).to_be_visible()
@@ -218,7 +222,7 @@ def authenticated_wishlist(page, base):
         },
         async rpc(name) {
           if(name==='is_store_manager') return {data:false};
-          const params=arguments[1];
+          const params=arguments[1] || {};
           if(name==='import_wishlist_records'){
             if(sessionStorage.rejectImport) return {error:{message:'Simulated failure'}};
             const rows=load();
@@ -228,7 +232,10 @@ def authenticated_wishlist(page, base):
             return {data:params.p_records.map(item=>item.id)};
           }
           if(sessionStorage.rejectAvailability) return {error:{message:'Offline'}};
-          return {data:{entries:load(),checked_at:new Date().toISOString()}};
+          const rows=load();
+          const matching=rows.filter(row=>!params.p_search || String(row.album_name || row.song_title || '').includes(params.p_search));
+          return {data:{entries:matching.slice(params.p_offset || 0,(params.p_offset || 0)+12),
+            total:rows.length,filtered_total:matching.length,available:0,collected:0,checked_at:new Date().toISOString()}};
         },
         from() {
           let changes, remove=false, filterId;
@@ -262,8 +269,13 @@ def authenticated_wishlist(page, base):
         sessionStorage.rejectImport='1';
     }""", [{"id": SECOND_ID, "title": "Earlier save", "artist": "Fixture artist"}])
     page.goto(base + f"/account.html?return=https://example.test&save={PRODUCT_ID}")
-    page.locator("#account-email").fill("fixture@example.test")
-    page.locator("#account-password").fill("fixture-password")
+    page.get_by_text("Create an account", exact=True).click()
+    page.locator("#register-email").fill("fixture@example.test")
+    page.locator("#register-password").fill("fixture-password")
+    page.locator("#register-confirm").fill("mismatch")
+    page.get_by_role("button", name="Create account").click()
+    expect(page.locator("#account-status")).to_have_text("Passwords must match.")
+    page.locator("#register-confirm").fill("fixture-password")
     page.get_by_role("button", name="Create account").click()
     expect(page.locator("#account-status")).to_have_text("Check your email for the confirmation link.")
     page.locator("#account-email").fill("fixture@example.test")
@@ -297,6 +309,16 @@ def authenticated_wishlist(page, base):
     page.once("dialog", lambda dialog: dialog.accept())
     page.get_by_role("button", name="Remove Revised song from wishlist").click()
     expect(page.get_by_role("heading", name="Revised song")).to_have_count(0)
+    page.evaluate("""() => sessionStorage.setItem('test-wishlist', JSON.stringify(
+      Array.from({length: 14}, (_, index) => ({id:crypto.randomUUID(), album_name:'Page record '+index,
+        products:[],match_count:0,confirmed_count:0}))
+    ))""")
+    page.get_by_role("button", name="Refresh availability").click()
+    expect(page.locator("#wishlist-page-number")).to_have_text("Showing 1–12 of 14")
+    page.get_by_role("button", name="Next page").click()
+    expect(page.get_by_role("heading", name="Page record 13")).to_be_visible()
+    page.get_by_role("searchbox", name="Search wishlist").fill("record 0")
+    expect(page.locator("#wishlist-page-number")).to_have_text("Showing 1–1 of 1")
     page.unroute("**/supabase-config.js")
     print("Authenticated wishlist, registration prompt, failed import recovery, safe redirect, edit and removal passed.")
 

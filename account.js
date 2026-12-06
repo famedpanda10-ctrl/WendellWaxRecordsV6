@@ -39,13 +39,15 @@ function safePhoto(value) {
 async function renderAccount(session, recovery = false) {
   const version = ++accountVersion;
   activeAccountSession = session;
-  accountLogin.hidden = Boolean(session);
+  account("account-auth").hidden = Boolean(session);
   accountMember.hidden = !session || recovery;
   accountRecovery.hidden = !recovery;
   account("account-retry").hidden = true;
   account("account-identity").textContent = session?.user.email || "";
   account("account-wishlist-summary").textContent = "";
   account("account-notification-list").replaceChildren();
+  account("account-notification-count").textContent = "";
+  account("account-mark-read").hidden = true;
   if (!session || recovery) return;
 
   const metadata = session.user.user_metadata || {};
@@ -100,17 +102,22 @@ async function renderAccount(session, recovery = false) {
       location.replace(target);
       return;
     }
-    const { data } = await accountDb.rpc("refresh_wishlist_matches");
+    const { data } = await accountDb.rpc("wishlist_page");
     if (version !== accountVersion || !data?.entries) return;
-    const notices = await accountDb.from("wishlist_notifications").select("record_label,created_at")
+    const notices = await accountDb.from("wishlist_notifications").select("record_label,created_at,read_at")
       .order("created_at", { ascending: false }).limit(20);
     if (version !== accountVersion || !data?.entries) return;
-    const available = data.entries.filter(entry => entry.products.some(product => product.confirmed && product.available_quantity > 0));
-    account("account-wishlist-summary").textContent = `${data.entries.length} saved records · ${available.length} with available matches`;
+    account("account-wishlist-summary").textContent = `${data.total} saved records · ${data.available} with available matches · ${data.collected} collected`;
     const list = account("account-notification-list");
+    const { count, error: countError } = await accountDb.from("wishlist_notifications")
+      .select("id", { count: "exact", head: true }).is("read_at", null);
+    if (version !== accountVersion) return;
+    account("account-notification-count").textContent = countError
+      ? "Unread count unavailable." : `${count ?? 0} unread notifications`;
+    account("account-mark-read").hidden = countError || !count;
     for (const notice of notices.data || []) {
       const row = document.createElement("li");
-      row.textContent = `${new Date(notice.created_at).toLocaleDateString()}: ${notice.record_label} became available online.`;
+      row.textContent = `${notice.read_at ? "" : "Unread · "}${new Date(notice.created_at).toLocaleDateString()}: ${notice.record_label} became available online.`;
       list.append(row);
     }
   } catch {
@@ -122,7 +129,7 @@ async function renderAccount(session, recovery = false) {
 }
 
 if (!accountDb?.auth) {
-  accountLogin.hidden = true;
+  account("account-auth").hidden = true;
   accountStatus.textContent = "Record accounts are being set up. You can still browse the site as a guest.";
 } else {
   accountLogin.addEventListener("submit", event => {
@@ -138,21 +145,46 @@ if (!accountDb?.auth) {
         });
         if (error) throw error;
         accountStatus.textContent = "If the address has an account, a reset link will be sent.";
-      } else if (button.value === "register") {
-        if (password.length < 8) throw new Error("Choose a password with at least eight characters.");
-        const { data, error } = await accountDb.auth.signUp({
-          email, password, options: { emailRedirectTo: accountRedirect.href }
-        });
-        if (error) throw error;
-        accountLogin.reset();
-        if (!data.session) accountStatus.textContent = "Check your email for the confirmation link.";
-        else accountStatus.textContent = "Account created.";
       } else {
         const { error } = await accountDb.auth.signInWithPassword({ email, password });
         if (error) throw new Error("Sign-in failed. Check your email and password.");
         accountLogin.reset();
         accountStatus.textContent = "Signed in.";
       }
+    });
+  });
+
+  account("account-password-toggle").addEventListener("click", event => {
+    const password = account("account-password");
+    const reveal = password.type === "password";
+    password.type = reveal ? "text" : "password";
+    event.currentTarget.textContent = reveal ? "Hide password" : "Show password";
+  });
+  account("account-register").addEventListener("submit", event => {
+    event.preventDefault();
+    if (!event.submitter) return;
+    performAccountAction(event.submitter, async () => {
+      const password = account("register-password").value;
+      if (password !== account("register-confirm").value) throw new Error("Passwords must match.");
+      const { data, error } = await accountDb.auth.signUp({
+        email: account("register-email").value.trim(), password,
+        options: { emailRedirectTo: accountRedirect.href }
+      });
+      if (error) throw error;
+      event.target.reset();
+      accountStatus.textContent = data.session ? "Account created." : "Check your email for the confirmation link.";
+    });
+  });
+  account("account-mark-read").addEventListener("click", event => {
+    const session = activeAccountSession;
+    if (!session) return;
+    performAccountAction(event.currentTarget, async () => {
+      const { error } = await accountDb.from("wishlist_notifications").update({ read_at: new Date().toISOString() })
+        .eq("user_id", session.user.id).is("read_at", null);
+      if (error) throw error;
+      if (session !== activeAccountSession) return;
+      await renderAccount(session);
+      accountStatus.textContent = "Notifications marked as read.";
     });
   });
 

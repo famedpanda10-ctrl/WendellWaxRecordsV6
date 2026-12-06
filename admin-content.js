@@ -12,13 +12,14 @@
   let busy = false;
   let savedDraft;
   let published = false;
+  let loaded = false;
 
   for (const [key, name] of Object.entries(config.fields)) {
     slot.add(new Option(name, key));
   }
 
   function controls() {
-    save.disabled = busy || !client;
+    save.disabled = busy || !loaded;
     publish.disabled = busy || !savedDraft || !Object.keys(savedDraft).length;
     unpublish.disabled = busy || !published;
     slot.disabled = busy;
@@ -54,6 +55,7 @@
     if (!client) return;
     const version = ++request;
     busy = true;
+    loaded = false;
     savedDraft = null;
     published = false;
     status.textContent = "Loading website content…";
@@ -63,6 +65,7 @@
         .select("draft,published_at").eq("slot", slot.value).maybeSingle();
       if (version !== request) return;
       if (error) throw error;
+      loaded = true;
       savedDraft = data?.draft || null;
       published = Boolean(data?.published_at);
       status.textContent = message || (published ? "This section has a published version." : "This section is using its built-in content.");
@@ -79,8 +82,9 @@
   form.addEventListener("input", () => { publish.disabled = true; });
   form.addEventListener("submit", async event => {
     event.preventDefault();
-    if (!client || busy) return;
+    if (!loaded || busy) return;
     const key = slot.value;
+    const version = request;
     const values = {};
     for (const field of fieldsForSection()) {
       const value = form.elements.namedItem(field).value.trim();
@@ -96,8 +100,9 @@
     try {
       const { error } = await client.rpc("save_store_content_draft", { p_slot: key, p_draft: values });
       if (error) throw error;
-      await loadDraft("Draft saved.");
+      if (version === request) await loadDraft("Draft saved.");
     } catch {
+      if (version !== request) return;
       status.textContent = "The draft could not be saved. Try again.";
       busy = false;
       controls();
@@ -105,13 +110,16 @@
   });
 
   async function setVisible(visible) {
+    if (!loaded || busy) return;
+    const version = request;
     busy = true;
     controls();
     try {
       const { error } = await client.rpc("publish_store_content", { p_slot: slot.value, p_visible: visible });
       if (error) throw error;
-      await loadDraft(visible ? "Saved draft published." : "Unpublished. The built-in content is used again.");
+      if (version === request) await loadDraft(visible ? "Saved draft published." : "Unpublished. The built-in content is used again.");
     } catch {
+      if (version !== request) return;
       status.textContent = "The publication status could not be changed.";
       busy = false;
       controls();
@@ -122,4 +130,13 @@
   unpublish.addEventListener("click", () => setVisible(false));
   slot.addEventListener("change", () => loadDraft());
   document.querySelector('[data-section="content"]').addEventListener("click", () => loadDraft());
+  byId("manager-panel").addEventListener("manager-session-ended", () => {
+    request++;
+    savedDraft = null;
+    published = false;
+    loaded = false;
+    busy = false;
+    status.textContent = "";
+    renderDraft();
+  });
 })();

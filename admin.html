@@ -46,10 +46,10 @@
       <ul id="inventory-import-rows"></ul>
       <button class="admin-button" id="inventory-import-confirm" type="button" disabled>Import new records</button>
     </details>
-    <details class="account-panel"><summary>Bulk online availability</summary>
+    <details class="account-panel"><summary>Bulk inventory editing</summary>
       <label>Exact SKUs, one per line<textarea id="inventory-bulk-skus" rows="4" maxlength="2000"></textarea></label>
-      <label id="inventory-bulk-online-label">Set online availability<select id="inventory-bulk-online"><option value="false">In-store only</option><option value="true">Available online</option></select></label>
       <label>Field to change<select id="inventory-bulk-field"><option value="is_available_online">Online availability</option><option value="price">Price</option><option value="genre">Genre</option><option value="format">Format</option><option value="condition">Condition</option></select></label>
+      <label id="inventory-bulk-online-label">Set online availability<select id="inventory-bulk-online"><option value="false">In-store only</option><option value="true">Available online</option></select></label>
       <label id="inventory-bulk-value-label" hidden>New value<input id="inventory-bulk-value" maxlength="80"></label>
       <button class="admin-button" id="inventory-bulk-apply" type="button">Review and apply</button>
     </details></section>

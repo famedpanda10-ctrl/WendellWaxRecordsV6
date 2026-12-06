@@ -165,6 +165,7 @@ async function checkSession() {
     message(error.message || 'Could not verify the administrator session.', $('login-status'));
     loginPanel.classList.remove('admin-hidden');
     managerPanel.classList.add('admin-hidden');
+    managerPanel.dispatchEvent(new Event("manager-session-ended"));
     return;
   }
   const access = session ? await db.rpc('is_store_manager') : { data: false };
@@ -176,6 +177,7 @@ async function checkSession() {
     message(access.error ? 'Owner access could not be verified. Confirm the Store Manager migration is installed.' : 'This account does not have Store Manager access.', $('login-status'));
   }
   if (!allowed) {
+    managerPanel.dispatchEvent(new Event("manager-session-ended"));
     overviewRequest++;
     demandRequest++;
     demandRows = [];

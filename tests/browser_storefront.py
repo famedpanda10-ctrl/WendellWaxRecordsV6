@@ -364,6 +364,47 @@ def published_content(page, base):
     print("Published content, safe links, literal text, and disconnected fallback passed.")
 
 
+def owner_content_editor(page, base):
+    page.route("**/supabase-config.js", lambda route: route.fulfill(
+        content_type="text/javascript",
+        body="""let draft = null;
+        let published = false;
+        window.supabaseClient = {
+          auth: {
+            getSession: async () => ({data:{session:{user:{id:'fixture-owner',email:'owner@example.test'}}}}),
+            onAuthStateChange: () => {}
+          },
+          rpc: async (name, params) => {
+            if (name === 'is_store_manager') return {data:true};
+            if (name === 'save_store_content_draft') draft = params.p_draft;
+            if (name === 'publish_store_content') published = params.p_visible;
+            return {data:null};
+          },
+          from: () => {
+            const query = {
+              select: () => query, order: () => query, eq: () => query,
+              maybeSingle: async () => ({data:draft ? {draft,published_at:published ? 'fixture' : null} : null}),
+              then: resolve => resolve({data:[]})
+            };
+            return query;
+          }
+        };""",
+    ))
+    page.goto(base + "/admin.html")
+    page.locator('[data-section="content"]').click()
+    expect(page.locator("#content-status")).to_have_text("This section is using its built-in content.")
+    expect(page.locator('[data-editor-field="title"]')).to_be_hidden()
+    page.locator('#content-form textarea[name="body"]').fill("Owner draft fixture")
+    page.get_by_role("button", name="Save draft").click()
+    expect(page.locator("#content-preview-body")).to_have_text("Owner draft fixture")
+    page.get_by_role("button", name="Publish saved draft").click()
+    expect(page.locator("#content-status")).to_have_text("Saved draft published.")
+    page.get_by_role("button", name="Unpublish").click()
+    expect(page.locator("#content-status")).to_contain_text("Unpublished.")
+    page.unroute("**/supabase-config.js")
+    print("Owner draft form, preview, publication, and unpublication controls passed.")
+
+
 def main():
     handler = partial(QuietHandler, directory=ROOT)
     with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server:
@@ -382,6 +423,7 @@ def main():
             commerce_and_audio(page, base)
             authenticated_wishlist(page, base)
             published_content(page, base)
+            owner_content_editor(page, base)
             assert not errors, errors
             browser.close()
         server.shutdown()

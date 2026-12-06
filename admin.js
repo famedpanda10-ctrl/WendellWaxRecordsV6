@@ -86,6 +86,7 @@ function fillInventory(item) {
   $('item-genre').value = item.genre || ''; $('item-sku').value = item.sku || '';
   $('item-online').value = String(item.is_available_online !== false);
   $('item-condition').value = item.condition || ''; $('item-color').value = item.cover_color || '#c36c4c';
+  $('item-tracks').value = (item.track_listing || []).join('\n');
   $('item-description').value = item.description || ''; $('item-featured').value = String(!!item.featured);
   window.scrollTo({top: $('inventory-manager').offsetTop, behavior:'smooth'});
 }
@@ -174,7 +175,7 @@ async function checkSession() {
   if (!allowed) {
     overviewRequest++;
     $('overview-results').hidden = true;
-    for (const id of ['overview-inventory', 'overview-orders', 'overview-recent', 'overview-trend']) $(id).replaceChildren();
+    for (const id of ['overview-inventory', 'overview-orders', 'overview-recent', 'overview-trend', 'overview-demand']) $(id).replaceChildren();
   }
   if (allowed && !$('overview-manager').classList.contains('admin-hidden')) loadOverview();
   if (allowed) { message(`Signed in as ${session.user.email}`); try { await refreshLists(); } catch (e) { message(e.message); } }
@@ -201,13 +202,17 @@ $('inventory-form').addEventListener('submit', async event => {
     if (quantity < Number(existing?.reserved_quantity ?? 0)) {
       throw new Error('Quantity cannot be lower than the number of copies currently reserved.');
     }
+    const tracks = $('item-tracks').value.split(/\r?\n/).map(track => track.trim()).filter(Boolean);
+    if (tracks.length > 100 || tracks.some(track => track.length > 200)) {
+      throw new Error('Enter no more than 100 tracks, each up to 200 characters.');
+    }
     const imageFile = $('item-image').files[0];
     const imagePath = imageFile
       ? await uploadFile('product-images', imageFile)
       : existing?.image_path || null;
     if (imageFile) uploadedImagePath = imagePath;
     const payload = {
-      title, artist, price, quantity,
+      title, artist, price, quantity, track_listing: tracks,
       genre: $('item-genre').value.trim() || null,
       sku: $('item-sku').value.trim() || null,
       is_available_online: $('item-online').value === 'true',
@@ -325,6 +330,12 @@ async function loadOverview() {
     renderOverviewList($('overview-trend'), trend.map(day => `${day.day} · ${usd.format(day.cents / 100)}`), 'No paid orders in this period.');
     output.hidden = false;
     status.textContent = '';
+    renderOverviewList($('overview-demand'), [], 'Loading wishlist demand…');
+    const demand = await db.rpc('store_wishlist_demand');
+    if (request !== overviewRequest) return;
+    renderOverviewList($('overview-demand'), (demand.data || []).map(item =>
+      `${item.kind} · ${item.label} · ${item.customers} tracking`),
+    demand.error ? 'Wishlist demand is unavailable.' : 'No tracking requests yet.');
   } catch (error) {
     if (request !== overviewRequest) return;
     status.textContent = error.code === '42501' ? 'Store owner access is required.' : 'The overview could not be loaded. Try refreshing.';

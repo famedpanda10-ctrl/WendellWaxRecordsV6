@@ -115,6 +115,7 @@ For guest Stripe checkout, also apply the commerce migrations in this order afte
 4. `supabase/migrations/202612050002_public_form_policy_hardening.sql`.
 5. `supabase/migrations/202612050003_checkout_session_binding.sql`.
 6. `supabase/migrations/202612050004_owner_overview.sql` (replace the owner UID placeholder with the same Auth UID used by the earlier owner policies).
+7. `supabase/migrations/202612050005_intelligent_wishlist.sql`.
 
 The third migration adds reserved-stock tracking and payment validation; the fourth hardens public-form insert policies. Both are additive and do not reset existing data. Apply them before deploying the updated checkout and webhook functions. Review `BACKEND-SETUP.md` for Stripe secrets, CORS origins, webhook subscriptions, and required scheduled cleanup.
 
@@ -165,3 +166,13 @@ After applying migration 6, sign in to Store Manager and choose **Overview**. Se
 After migration 6, verify that the owner's Auth UID matches the existing inventory, storage, order and Store Manager policies. Under **Authentication → URL Configuration**, set the Site URL to your deployed site and add the deployed `account.html` redirect URL. To preserve the selected record through confirmation, allow queries on that path (for example `https://famedpanda10-ctrl.github.io/WendellWaxRecordsV6/account.html**`). Add a separate local redirect rule only for an isolated test project. Enable the Email provider, email confirmation and new user sign-ups only when you are ready to accept account registrations. Configure and test your auth email delivery and rate limits before launch.
 
 In the test project, register a customer, follow the confirmation and recovery links, and verify that the customer can save and remove records and cannot access Store Manager or another user's wishlist. Use the existing checkout flow for guest purchases. Checkout orders are not linked to customer accounts by this change.
+
+## Enable the intelligent wishlist
+
+Apply migration 7 in **Supabase Dashboard → SQL Editor → New query**, after migration 6. For an existing project, apply only missing migrations. The new migration extends the current wishlist table, backfills descriptions, and keeps a tracking entry when an inventory listing is deleted.
+
+Deploy the matching frontend after the migration. Use the existing `account.html` Auth redirect rules and test registration with email confirmation, sign-in, password recovery and address changes in an isolated project. Sessions use browser session storage. Closing the tab ends that local session; server-side account data and wishlists remain saved. Earlier browser wishlist records are claimed by the first account that attempts to import them. On failure, retry from that same account.
+
+Owners can enter one verified track per line in **Store Manager → Manage inventory**. The wishlist only uses those track listings when matching songs. **Store Manager → Overview** shows demand aggregates for records tracked by at least two different customers.
+
+Wishlist refresh checks the newest 100 entries and returns up to 12 candidate listings per entry. Availability notices are created on refresh when an opted-in record changes from unavailable to available online. Initial checks establish a baseline. No schedule or email delivery is enabled by this release.

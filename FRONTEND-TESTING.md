@@ -16,7 +16,7 @@ node --test tests/checkout-body.test.mjs
 
 The route matrix covers 320, 375, 390, 768, 1024, 1280, 1440 and 1920 px. Axe covers the WCAG 2.2 AA rules supported by the tool. It is one part of accessibility verification. Retest with real devices, zoom, assistive technology and human review before claiming compliance.
 
-Guest wishlists and recent records stay in the current browser. They are separate from signed-in wishlists. The listening room plays a file the visitor selects locally. It saves the last position for that file and restores it when the visitor selects it again. It does not upload audio or resume playback automatically.
+Recent records stay in the current browser. Wishlist tracking requires sign-in; verified imports remove earlier browser saves after the database confirms them. The listening room plays a file the visitor selects locally. It saves the last position for that file and restores it when the visitor selects it again. It does not upload audio or resume playback automatically.
 
 The existing storefront fonts are served locally as Latin WOFF2 files. Fontsource licenses are in `assets/fonts`. The responsive homepage assets and gallery thumbnails are WebP derivatives of the existing artwork. The artwork dialog opens the original where a thumbnail is used.
 

@@ -4,14 +4,16 @@ const accountStatus = account("account-status");
 const accountLogin = account("account-login");
 const accountRecovery = account("account-recovery");
 const accountMember = account("account-member");
-const savedRecordList = account("account-wishlist");
+const records = window.WendellRecords;
 const accountParams = new URLSearchParams(location.search);
 const requestedRecord = accountParams.get("save");
-const accountRedirect = new URL("account.html", location.href);
-if (/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(requestedRecord || "")) {
-  accountRedirect.searchParams.set("save", requestedRecord);
-}
+const hasIntent = accountParams.has("return") || records.validId(requestedRecord);
+const accountRedirect = hasIntent
+  ? records.accountUrl(requestedRecord, accountParams.get("return"))
+  : new URL("account.html", location.href);
 let accountVersion = 0;
+let activeAccountSession = null;
+const recoveryRequested = new URLSearchParams(location.hash.slice(1)).get("type") === "recovery";
 
 async function performAccountAction(control, task) {
   control.disabled = true;
@@ -25,62 +27,101 @@ async function performAccountAction(control, task) {
   }
 }
 
-async function renderAccount(session) {
-  const version = ++accountVersion;
-  accountLogin.hidden = Boolean(session);
-  accountMember.hidden = !session;
-  accountRecovery.hidden = true;
-  savedRecordList.replaceChildren();
-  account("account-identity").textContent = session?.user.email || "";
-  if (!session) return;
-
+function safePhoto(value) {
   try {
-    const recordId = accountRedirect.searchParams.get("save");
-    if (recordId) {
-      const { error } = await accountDb.from("customer_wishlist")
-        .upsert({ user_id: session.user.id, inventory_item_id: recordId }, { ignoreDuplicates: true });
-      if (version !== accountVersion) return;
-      accountRedirect.searchParams.delete("save");
-      history.replaceState(null, "", accountRedirect);
-      accountStatus.textContent = error ? "This record could not be saved." : "Record saved to your wishlist.";
-    }
-    const { data, error } = await accountDb.from("customer_wishlist")
-      .select("inventory_item_id,inventory_items(title,artist)")
-      .eq("user_id", session.user.id).order("created_at", { ascending: false });
-    if (version !== accountVersion) return;
-    if (error) throw error;
-    const rows = data || [];
-    if (!rows.length) {
-      const empty = document.createElement("li");
-      empty.textContent = "You haven’t saved any records yet.";
-      savedRecordList.append(empty);
-      return;
-    }
-    for (const row of rows) {
-      const item = document.createElement("li");
-      const link = document.createElement("a");
-      link.href = `product.html?id=${encodeURIComponent(row.inventory_item_id)}`;
-      link.textContent = [row.inventory_items?.title || "Record", row.inventory_items?.artist].filter(Boolean).join(" · ");
-      const remove = document.createElement("button");
-      remove.type = "button";
-      remove.textContent = "Remove";
-      remove.setAttribute("aria-label", `Remove ${link.textContent} from wishlist`);
-      remove.addEventListener("click", () => performAccountAction(remove, async () => {
-        const { error: removalError } = await accountDb.from("customer_wishlist").delete()
-          .eq("user_id", session.user.id).eq("inventory_item_id", row.inventory_item_id);
-        if (removalError) throw removalError;
-        await renderAccount(session);
-        accountStatus.textContent = "Record removed.";
-      }));
-      item.append(link, " ", remove);
-      savedRecordList.append(item);
-    }
+    const url = new URL(value);
+    return url.protocol === "https:" && !url.username && !url.password ? url.href : "";
   } catch {
-    if (version === accountVersion) accountStatus.textContent = "The wishlist could not be loaded. Please try again.";
+    return "";
   }
 }
 
-if (!accountDb) {
+async function renderAccount(session, recovery = false) {
+  const version = ++accountVersion;
+  activeAccountSession = session;
+  accountLogin.hidden = Boolean(session);
+  accountMember.hidden = !session || recovery;
+  accountRecovery.hidden = !recovery;
+  account("account-retry").hidden = true;
+  account("account-identity").textContent = session?.user.email || "";
+  account("account-wishlist-summary").textContent = "";
+  account("account-notification-list").replaceChildren();
+  if (!session || recovery) return;
+
+  const metadata = session.user.user_metadata || {};
+  account("account-name").textContent = metadata.display_name || "Profile";
+  account("account-display-name").value = metadata.display_name || "";
+  account("account-settings-email").value = session.user.email || "";
+  account("account-photo-url").value = safePhoto(metadata.picture_url);
+  account("account-notify").checked = metadata.wishlist_notifications === true;
+  account("account-created").textContent = session.user.created_at
+    ? `Member since ${new Date(session.user.created_at).toLocaleDateString()}` : "";
+  const picture = account("account-picture");
+  picture.removeAttribute("src");
+  picture.hidden = true;
+  const photo = safePhoto(metadata.picture_url);
+  if (photo) {
+    picture.onload = () => { if (version === accountVersion) picture.hidden = false; };
+    picture.onerror = () => { picture.hidden = true; };
+    picture.src = photo;
+  }
+  const recent = account("account-recent-list");
+  recent.replaceChildren();
+  for (const record of records.recent()) {
+    const row = document.createElement("li");
+    const link = document.createElement("a");
+    link.href = `product.html?id=${encodeURIComponent(record.id)}`;
+    link.textContent = record.title;
+    row.append(link);
+    recent.append(row);
+  }
+  if (!recent.children.length) {
+    const row = document.createElement("li");
+    row.textContent = "No records viewed on this device yet.";
+    recent.append(row);
+  }
+
+  try {
+    const imported = await records.importLegacy(session.user.id);
+    if (version !== accountVersion) return;
+    if (imported.failed || imported.blocked) {
+      accountStatus.textContent = imported.blocked
+        ? "Those browser saves are pending for another account."
+        : "Your earlier browser saves are still on this device. You can retry the sync.";
+      account("account-retry").hidden = imported.blocked;
+    } else if (imported.count) {
+      accountStatus.textContent = `Synced ${imported.count} previously saved records.`;
+    }
+    if (hasIntent && !imported.failed) {
+      if (records.validId(requestedRecord)) await records.saveProduct(session.user.id, requestedRecord);
+      if (version !== accountVersion) return;
+      const target = accountParams.get("return") === "product" && records.validId(requestedRecord)
+        ? `product.html?id=${encodeURIComponent(requestedRecord)}` : "wishlist.html";
+      location.replace(target);
+      return;
+    }
+    const { data } = await accountDb.rpc("refresh_wishlist_matches");
+    if (version !== accountVersion || !data?.entries) return;
+    const notices = await accountDb.from("wishlist_notifications").select("record_label,created_at")
+      .order("created_at", { ascending: false }).limit(20);
+    if (version !== accountVersion || !data?.entries) return;
+    const available = data.entries.filter(entry => entry.products.some(product => product.confirmed && product.available_quantity > 0));
+    account("account-wishlist-summary").textContent = `${data.entries.length} saved records · ${available.length} with available matches`;
+    const list = account("account-notification-list");
+    for (const notice of notices.data || []) {
+      const row = document.createElement("li");
+      row.textContent = `${new Date(notice.created_at).toLocaleDateString()}: ${notice.record_label} became available online.`;
+      list.append(row);
+    }
+  } catch {
+    if (version === accountVersion) {
+      accountStatus.textContent = "Your wishlist could not be updated. You can retry the sync.";
+      account("account-retry").hidden = false;
+    }
+  }
+}
+
+if (!accountDb?.auth) {
   accountLogin.hidden = true;
   accountStatus.textContent = "Record accounts are being set up. You can still browse the site as a guest.";
 } else {
@@ -128,6 +169,7 @@ if (!accountDb) {
       if (error) throw error;
       accountRecovery.reset();
       accountRecovery.hidden = true;
+      accountMember.hidden = false;
       accountStatus.textContent = "Password updated.";
     });
   });
@@ -136,10 +178,32 @@ if (!accountDb) {
     if (error) throw error;
     accountStatus.textContent = "Signed out.";
   }));
+  account("account-retry").addEventListener("click", () => renderAccount(activeAccountSession));
+  account("account-settings-form").addEventListener("submit", event => {
+    event.preventDefault();
+    if (!event.submitter || !activeAccountSession) return;
+    performAccountAction(event.submitter, async () => {
+      const photoInput = account("account-photo-url").value.trim();
+      const photo = safePhoto(photoInput);
+      if (photoInput && !photo) throw new Error("Enter an HTTPS profile picture URL.");
+      const email = account("account-settings-email").value.trim();
+      const emailChanged = email !== activeAccountSession.user.email;
+      const changes = { data: {
+        display_name: account("account-display-name").value.trim(),
+        picture_url: photo,
+        wishlist_notifications: account("account-notify").checked
+      }};
+      if (emailChanged) changes.email = email;
+      const { error } = await accountDb.auth.updateUser(changes, { emailRedirectTo: new URL("account.html", location.href).href });
+      if (error) throw error;
+      accountStatus.textContent = emailChanged ? "Settings saved. Check your email to confirm the address change." : "Settings saved.";
+    });
+  });
   accountDb.auth.onAuthStateChange((event, session) => {
     setTimeout(async () => {
-      await renderAccount(session);
-      if (event === "PASSWORD_RECOVERY") {
+      const recovery = event === "PASSWORD_RECOVERY" || (event === "INITIAL_SESSION" && recoveryRequested);
+      await renderAccount(session, recovery);
+      if (recovery) {
         accountRecovery.hidden = false;
         account("account-new-password").focus();
       }

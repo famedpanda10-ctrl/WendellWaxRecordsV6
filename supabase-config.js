@@ -15,7 +15,7 @@ window.supabaseClient = null;
 
     window.initializeSupabaseClient = () => {
       if (!window.supabaseClient && window.supabase?.createClient) {
-        window.supabaseClient = window.supabase.createClient(url.href, key);
+        window.supabaseClient = window.supabase.createClient(url.href, key, { auth: { storage: window.sessionStorage } });
       }
       return window.supabaseClient;
     };

@@ -1,15 +1,51 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex, nofollow"><meta name="description" content="Save records to a guest wishlist on this device."><title>Guest Wishlist — Wendell Wax Records</title><link rel="icon" href="favicon.webp"><link rel="stylesheet" href="styles.css"><link rel="stylesheet" href="commerce.css"><script src="supabase-config.js" defer></script><script src="site.js" defer></script><script src="records.js" defer></script><script src="wishlist.js" defer></script><script src="script.js" defer></script></head><body class="commerce-page">
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex, nofollow"><meta name="description" content="Save records and track availability at Wendell Wax Records."><title>Wishlist — Wendell Wax Records</title><link rel="icon" href="favicon.webp"><link rel="stylesheet" href="styles.css"><link rel="stylesheet" href="wishlist.css"><link rel="stylesheet" href="commerce.css"><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script><script src="supabase-config.js" defer></script><script src="site.js" defer></script><script src="records.js" defer></script><script src="wishlist.js" defer></script><script src="script.js" defer></script></head><body class="commerce-page">
   <a class="skip-link" href="#main-content">Skip to content</a><div class="topline"><span>WENDELL, NORTH CAROLINA</span><span>THE WORLD’S ONLY DOG-OWNED AUDIO BOUTIQUE</span><span>3 N MAIN STREET</span></div>
   <header class="site-header">
     <a class="brand" href="index.html" aria-label="Wendell Wax Records home"><img class="brand-logo" src="assets/wwr-logo-small.webp" width="160" height="160" alt="Wendell Wax Records logo"><span>WENDELL WAX <b>RECORDS</b></span></a>
     <button class="menu-toggle" aria-expanded="false" aria-controls="main-nav" aria-label="Open menu"><span></span><span></span></button>
-    <nav id="main-nav" class="main-nav" aria-label="Main navigation"><a href="inventory.html">Inventory</a><a href="merch.html">Merch</a><a href="ziggy-recommends.html">Ziggy’s picks</a><a href="ziggy-loves.html">Ziggy Loves</a><a href="parody-covers.html">Parody covers</a><a href="after-party.html">After Party</a><a href="the-owners.html">The owners</a><a href="index.html#visit">Visit</a><a href="cart.html">Cart <span id="header-cart-count">0</span></a><a class="account-nav-link" href="account.html" aria-label="Record account" title="Record account"><span class="account-nav-icon" aria-hidden="true"></span><span class="account-nav-label">Account</span></a></nav>
+    <nav id="main-nav" class="main-nav" aria-label="Main navigation"><a href="inventory.html">Inventory</a><a href="merch.html">Merch</a><a href="ziggy-recommends.html">Ziggy’s picks</a><a href="ziggy-loves.html">Ziggy Loves</a><a href="parody-covers.html">Parody covers</a><a href="after-party.html">After Party</a><a href="the-owners.html">The owners</a><a href="index.html#visit">Visit</a><a href="cart.html">Cart <span id="header-cart-count">0</span></a><a class="wishlist-nav-link" href="wishlist.html" aria-label="Wishlist" title="Wishlist"><span aria-hidden="true">♡</span><span class="wishlist-nav-label">Wishlist</span></a><a class="account-nav-link" href="account.html" aria-label="Record account" title="Record account"><span class="account-nav-icon" aria-hidden="true"></span><span class="account-nav-label">Account</span></a></nav>
   </header>
   <main id="main-content" tabindex="-1" class="section-pad utility-page">
-    <h1>Guest wishlist</h1>
-    <p>Save records on this device while you browse.</p>
-    <p id="wishlist-empty">You haven’t saved any records yet.</p>
-    <p id="guest-wishlist-status" role="status"></p>
-    <ul id="guest-wishlist" class="record-list"></ul>
-    <a id="wishlist-browse" class="button button-teal" href="inventory.html">Browse inventory</a>
-  </main><footer class="site-footer"><a class="brand footer-brand" href="index.html"><img class="brand-logo" src="assets/wwr-logo-small.webp" width="160" height="160" alt="Wendell Wax Records logo"><span>WENDELL WAX <b>RECORDS</b></span></a><p>AN AUDIO BOUTIQUE<br>DOWNTOWN WENDELL, NORTH CAROLINA</p><nav class="footer-links" aria-label="Footer"><a href="visit.html">Visit the shop</a><a href="wishlist.html">Guest wishlist</a></nav><div class="footer-right"><span>© <span id="year">2026</span> WENDELL WAX RECORDS</span></div></footer></body></html>
+    <h1>My Wishlist</h1>
+    <p id="wishlist-status" role="status"></p>
+    <section id="wishlist-signin">
+      <p>Create a free account or sign in to save records and track their availability.</p>
+      <a class="button button-teal" href="account.html?return=wishlist">Create account or sign in</a>
+    </section>
+    <section id="wishlist-member" aria-label="Wishlist records" hidden>
+      <p id="wishlist-summary" role="status"></p>
+      <div class="wishlist-tools">
+        <button class="record-action" id="wishlist-add" type="button">Add a record</button>
+        <button class="record-action" id="wishlist-refresh" type="button">Refresh availability</button>
+        <label>Filter <select id="wishlist-filter">
+          <option value="all">All records</option><option value="in">In stock</option>
+          <option value="out">Out of stock</option><option value="missing">Not currently in inventory</option>
+          <option value="possible">Possible matches</option><option value="multiple">Multiple matches</option>
+        </select></label>
+        <label>Sort <select id="wishlist-sort">
+          <option value="recent">Recently added</option><option value="album">Album name</option>
+          <option value="artist">Artist</option><option value="availability">Availability</option>
+          <option value="price">Lowest price</option>
+        </select></label>
+      </div>
+      <form id="wishlist-form" class="wishlist-form" hidden>
+        <h2 id="wishlist-form-title">Add a record</h2>
+        <p>Enter an album, song, or artist. The other fields are optional.</p>
+        <label>Album name <input name="album_name" maxlength="240"></label>
+        <label>Song or track title <input name="song_title" maxlength="240"></label>
+        <label>Artist or author <input name="artist" maxlength="160"></label>
+        <label>Preferred format <input name="preferred_format" maxlength="80"></label>
+        <label>Preferred condition <input name="preferred_condition" maxlength="80"></label>
+        <label>Maximum price (USD) <input name="max_price" type="number" min="0" max="999999.99" step=".01"></label>
+        <label>Notes <textarea name="notes" maxlength="2000" rows="2"></textarea></label>
+        <label class="wishlist-check"><input name="notify" type="checkbox"> Notify me when available</label>
+        <div class="wishlist-tools">
+          <button class="record-action" type="submit">Save tracking request</button>
+          <button class="record-action" id="wishlist-cancel" type="button">Cancel</button>
+        </div>
+      </form>
+      <p id="wishlist-empty" hidden></p>
+      <div id="wishlist-records" class="wishlist-records"></div>
+    </section>
+    <a id="wishlist-browse" class="text-link" href="inventory.html">Browse inventory</a>
+  </main><footer class="site-footer"><a class="brand footer-brand" href="index.html"><img class="brand-logo" src="assets/wwr-logo-small.webp" width="160" height="160" alt="Wendell Wax Records logo"><span>WENDELL WAX <b>RECORDS</b></span></a><p>AN AUDIO BOUTIQUE<br>DOWNTOWN WENDELL, NORTH CAROLINA</p><nav class="footer-links" aria-label="Footer"><a href="visit.html">Visit the shop</a><a href="wishlist.html">Wishlist</a></nav><div class="footer-right"><span>© <span id="year">2026</span> WENDELL WAX RECORDS</span></div></footer></body></html>

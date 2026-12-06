@@ -308,9 +308,15 @@
 .main-nav > .account-nav-link {
   gap: 7px;
   min-height: 44px;
-  border-color: #8a422e;
-  color: white;
-  background: #8a422e;
+  border-color: #a99d83;
+  color: var(--deep);
+  background: #e3dac5;
+}
+.main-nav > a.account-nav-link:is(:hover, :focus-visible) {
+  border-color: #85785f;
+  color: var(--deep);
+  background: #d9ceb5;
+  filter: none;
 }
 .account-nav-icon {
   position: relative;

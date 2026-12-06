@@ -5,6 +5,8 @@ const managerPanel = $('manager-panel');
 const status = $('admin-status');
 let inventoryCache = [];
 let musicCache = [];
+let overviewRequest = 0;
+let managerSessionRequest = 0;
 const MAX_IMAGE_SIZE = 10 * 1024 * 1024;
 const MAX_AUDIO_SIZE = 50 * 1024 * 1024;
 function message(text, target = status) { target.textContent = text; }
@@ -49,11 +51,15 @@ function makeRow(title, subtitle, editFn, deleteFn) {
 }
 function renderInventoryList() {
   const list = $('inventory-list'); list.replaceChildren();
-  inventoryCache.forEach(item => {
+  const query = $('admin-inventory-search').value.trim().toLowerCase();
+  const matches = inventoryCache.filter(item =>
+    [item.title, item.artist, item.sku].some(value => String(value ?? '').toLowerCase().includes(query))
+  );
+  matches.forEach(item => {
     const availableQuantity = Math.max(0, Number(item.quantity || 0) - Number(item.reserved_quantity || 0));
     list.append(makeRow(item.title, `${item.artist || 'No artist'} · ${availableQuantity} available`, () => fillInventory(item), () => deleteInventory(item)));
   });
-  if (!inventoryCache.length) list.textContent = 'No products added yet.';
+  if (!matches.length) list.textContent = query ? 'No listings match your search.' : 'No products added yet.';
 }
 function renderMusicList() {
   const list = $('music-list'); list.replaceChildren();
@@ -77,6 +83,8 @@ function setSubmitState(form, busy, busyText) {
 function fillInventory(item) {
   $('inventory-id').value = item.id; $('item-title').value = item.title; $('item-artist').value = item.artist || '';
   $('item-price').value = item.price ?? ''; $('item-quantity').value = item.quantity ?? 0; $('item-format').value = item.format || '';
+  $('item-genre').value = item.genre || ''; $('item-sku').value = item.sku || '';
+  $('item-online').value = String(item.is_available_online !== false);
   $('item-condition').value = item.condition || ''; $('item-color').value = item.cover_color || '#c36c4c';
   $('item-description').value = item.description || ''; $('item-featured').value = String(!!item.featured);
   window.scrollTo({top: $('inventory-manager').offsetTop, behavior:'smooth'});
@@ -146,15 +154,30 @@ $('sign-out').addEventListener('click', async event => {
   }
 });
 async function checkSession() {
+  const request = ++managerSessionRequest;
   const {data:{session}, error} = await db.auth.getSession();
+  if (request !== managerSessionRequest) return;
   if (error) {
     message(error.message || 'Could not verify the administrator session.', $('login-status'));
     loginPanel.classList.remove('admin-hidden');
     managerPanel.classList.add('admin-hidden');
     return;
   }
-  loginPanel.classList.toggle('admin-hidden', !!session); managerPanel.classList.toggle('admin-hidden', !session);
-  if (session) { message(`Signed in as ${session.user.email}`); try { await refreshLists(); } catch (e) { message(e.message); } }
+  const access = session ? await db.rpc('is_store_manager') : { data: false };
+  if (request !== managerSessionRequest) return;
+  const allowed = Boolean(session && access.data === true && !access.error);
+  loginPanel.classList.toggle('admin-hidden', allowed);
+  managerPanel.classList.toggle('admin-hidden', !allowed);
+  if (session && !allowed) {
+    message(access.error ? 'Owner access could not be verified. Confirm the Store Manager migration is installed.' : 'This account does not have Store Manager access.', $('login-status'));
+  }
+  if (!allowed) {
+    overviewRequest++;
+    $('overview-results').hidden = true;
+    for (const id of ['overview-inventory', 'overview-orders', 'overview-recent', 'overview-trend']) $(id).replaceChildren();
+  }
+  if (allowed && !$('overview-manager').classList.contains('admin-hidden')) loadOverview();
+  if (allowed) { message(`Signed in as ${session.user.email}`); try { await refreshLists(); } catch (e) { message(e.message); } }
 }
 $('inventory-form').addEventListener('submit', async event => {
   event.preventDefault();
@@ -175,6 +198,9 @@ $('inventory-form').addEventListener('submit', async event => {
       throw new Error('Enter a valid title, price, and whole-number quantity.');
     }
 
+    if (quantity < Number(existing?.reserved_quantity ?? 0)) {
+      throw new Error('Quantity cannot be lower than the number of copies currently reserved.');
+    }
     const imageFile = $('item-image').files[0];
     const imagePath = imageFile
       ? await uploadFile('product-images', imageFile)
@@ -182,6 +208,9 @@ $('inventory-form').addEventListener('submit', async event => {
     if (imageFile) uploadedImagePath = imagePath;
     const payload = {
       title, artist, price, quantity,
+      genre: $('item-genre').value.trim() || null,
+      sku: $('item-sku').value.trim() || null,
+      is_available_online: $('item-online').value === 'true',
       format:$('item-format').value.trim(),
       condition:$('item-condition').value.trim(),
       cover_color:$('item-color').value,
@@ -245,9 +274,116 @@ $('music-form').addEventListener('submit', async event => {
   }
 });
 $('inventory-clear').addEventListener('click', clearInventory); $('track-clear').addEventListener('click', clearTrack);
-document.querySelectorAll('[data-section]').forEach(button => button.addEventListener('click', () => {
-  const music = button.dataset.section === 'music'; $('inventory-manager').classList.toggle('admin-hidden', music); $('music-manager').classList.toggle('admin-hidden', !music);
-  document.querySelectorAll('[data-section]').forEach(b => { b.classList.toggle('active', b === button); b.classList.toggle('secondary', b !== button); });
+const usd = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
+
+function renderMetrics(target, metrics) {
+  target.replaceChildren();
+  for (const [label, value] of metrics) {
+    const metric = document.createElement('div');
+    const term = document.createElement('dt');
+    const description = document.createElement('dd');
+    term.textContent = label;
+    description.textContent = value;
+    metric.append(term, description);
+    target.append(metric);
+  }
+}
+
+function renderOverviewList(target, entries, emptyText) {
+  target.replaceChildren();
+  for (const text of entries.length ? entries : [emptyText]) {
+    const item = document.createElement('li');
+    item.textContent = text;
+    target.append(item);
+  }
+}
+
+async function loadOverview() {
+  const request = ++overviewRequest;
+  const output = $('overview-results');
+  const status = $('overview-status');
+  output.hidden = true;
+  status.textContent = 'Loading overview…';
+  try {
+    const { data, error } = await db.rpc('store_manager_overview', { p_days: Number($('overview-days').value) });
+    if (request !== overviewRequest) return;
+    if (error) throw error;
+    const { inventory, orders, recent, trend } = data;
+    renderMetrics($('overview-inventory'), [
+      ['Total units', inventory.units], ['Available units', inventory.available], ['Reserved units', inventory.reserved],
+      ['Low-stock listings', inventory.low_stock], ['Out-of-stock listings', inventory.sold_out],
+      ['Retail inventory value', usd.format(inventory.retail_value)]
+    ]);
+    renderMetrics($('overview-orders'), [
+      ['Sales (USD)', usd.format(orders.sales_cents / 100)], ['Completed', orders.completed],
+      ['Pending', orders.pending], ['Payment failed', orders.failed]
+    ]);
+    renderOverviewList($('overview-recent'), recent.map(order => {
+      const total = new Intl.NumberFormat('en-US', { style: 'currency', currency: order.currency.toUpperCase() });
+      return `${new Date(order.created_at).toLocaleDateString()} · ${order.id.slice(0, 8)} · ${order.status.replaceAll('_', ' ')} · ${total.format(order.total_cents / 100)}`;
+    }), 'No orders in this period.');
+    renderOverviewList($('overview-trend'), trend.map(day => `${day.day} · ${usd.format(day.cents / 100)}`), 'No paid orders in this period.');
+    output.hidden = false;
+    status.textContent = '';
+  } catch (error) {
+    if (request !== overviewRequest) return;
+    status.textContent = error.code === '42501' ? 'Store owner access is required.' : 'The overview could not be loaded. Try refreshing.';
+  }
+}
+
+function csvCell(value) {
+  const raw = String(value ?? '');
+  const safe = typeof value !== 'number' && /^[\s]*[=+@-]|^[\t\r\n]/.test(raw) ? "'" + raw : raw;
+  return '"' + safe.replaceAll('"', '""') + '"';
+}
+
+async function exportInventory() {
+  const button = $('inventory-export');
+  button.disabled = true;
+  message('Preparing inventory export…');
+  try {
+    // Range requests keep exports complete even when PostgREST caps a response.
+    const columns = ['id', 'title', 'artist', 'sku', 'genre', 'format', 'condition', 'price',
+      'quantity', 'reserved_quantity', 'is_available_online', 'featured'];
+    const rows = [columns.join(',')];
+    const pageSize = 100;
+    let offset = 0;
+    while (true) {
+      const { data, error } = await db.from('inventory_items').select(columns.join(','))
+        .order('id').range(offset, offset + pageSize - 1);
+      if (error) throw error;
+      if (!data.length) break;
+      for (const item of data) rows.push(columns.map(column => csvCell(item[column])).join(','));
+      offset += data.length;
+    }
+    const url = URL.createObjectURL(new Blob([rows.join('\r\n')], { type: 'text/csv;charset=utf-8' }));
+    const download = document.createElement('a');
+    download.href = url;
+    download.download = 'wendell-wax-inventory.csv';
+    download.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    message(`Exported ${offset} inventory listings.`);
+  } catch {
+    message('The inventory export could not be prepared. Please try again.');
+  } finally {
+    button.disabled = false;
+  }
+}
+
+$('inventory-export').addEventListener('click', exportInventory);
+$('admin-inventory-search').addEventListener('input', renderInventoryList);
+$('overview-days').addEventListener('change', loadOverview);
+$('overview-refresh').addEventListener('click', loadOverview);
+const managerSections = document.querySelectorAll('[data-section]');
+managerSections.forEach(button => button.addEventListener('click', () => {
+  managerSections.forEach(tab => {
+    const selected = tab === button;
+    $(`${tab.dataset.section}-manager`).classList.toggle('admin-hidden', !selected);
+    tab.classList.toggle('active', selected);
+    tab.classList.toggle('secondary', !selected);
+    tab.setAttribute('aria-pressed', String(selected));
+  });
+  if (button.dataset.section === 'overview') loadOverview();
 }));
 if (db) {
   db.auth.onAuthStateChange(() => { setTimeout(checkSession, 0); });

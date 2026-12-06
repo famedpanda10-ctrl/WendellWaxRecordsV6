@@ -102,6 +102,33 @@ function updateProductMetadata(product) {
   document.head.append(schemaScript);
 }
 
+function showRecentlyViewed(product) {
+  const storageKey = "wendell-recent-records";
+  try {
+    const history = JSON.parse(localStorage.getItem(storageKey) || "[]");
+    const previous = Array.isArray(history) ? history.filter(entry =>
+      entry && typeof entry.id === "string" && PRODUCT_ID_PATTERN.test(entry.id) &&
+      entry.id !== product.id && typeof entry.title === "string" && entry.title.length <= 240
+    ).slice(0, 5) : [];
+    const list = document.querySelector("#recent-records-list");
+    for (const entry of previous) {
+      const row = document.createElement("li");
+      const link = document.createElement("a");
+      link.href = `product.html?id=${encodeURIComponent(entry.id)}`;
+      link.textContent = entry.title;
+      row.append(link);
+      list.append(row);
+    }
+    document.querySelector("#recent-records").hidden = previous.length === 0;
+    localStorage.setItem(storageKey, JSON.stringify([
+      { id: product.id, title: (product.title || "Untitled record").slice(0, 240) },
+      ...previous
+    ].slice(0, 5)));
+  } catch {
+    // Browsing history is optional when storage is unavailable.
+  }
+}
+
 async function loadProduct() {
   const productId = new URLSearchParams(window.location.search).get("id");
   if (!productId || !PRODUCT_ID_PATTERN.test(productId)) {
@@ -115,7 +142,7 @@ async function loadProduct() {
   try {
     const { data, error } = await window.supabaseClient
       .from("inventory_items")
-      .select("id, title, artist, description, price, quantity, reserved_quantity, condition, format, image_url, is_available_online")
+      .select("id, title, artist, description, price, quantity, reserved_quantity, condition, format, genre, image_url, is_available_online")
       .eq("id", productId)
       .maybeSingle();
     if (error) throw error;
@@ -124,6 +151,10 @@ async function loadProduct() {
       return;
     }
     loadedProduct = data;
+    showRecentlyViewed(data);
+    const account = new URL("account.html", window.location.href);
+    account.searchParams.set("save", productId);
+    document.querySelector("#product-save-link").href = account.href;
 
     updateProductMetadata(data);
     document.querySelector("#product-title").textContent = data.title || "Untitled record";
@@ -135,6 +166,7 @@ async function loadProduct() {
       ? `$${price.toFixed(2)}`
       : "Price unavailable";
     document.querySelector("#product-condition").textContent = data.condition || "Not specified";
+    document.querySelector("#product-genre").textContent = data.genre || "Not specified";
     document.querySelector("#product-format").textContent = data.format || "Not specified";
     const stockTotal = Number(data.quantity);
     const reservedQuantity = Number(data.reserved_quantity ?? 0);
@@ -143,9 +175,9 @@ async function loadProduct() {
       reservedQuantity <= stockTotal;
     const stock = stockIsValid ? stockTotal - reservedQuantity : 0;
     const isOnlineAvailable = data.is_available_online === true;
-    document.querySelector("#product-stock").textContent = !isOnlineAvailable
-      ? "Available in store only"
-      : stockIsValid && stock > 0 ? `${stock} in stock` : "Currently unavailable";
+    document.querySelector("#product-stock").textContent = stockIsValid && stock > 0
+      ? (isOnlineAvailable ? `${stock} in stock` : "In store only")
+      : "Currently unavailable";
     document.querySelector("#product-description").textContent = data.description || "No description has been added for this record.";
     const image = document.querySelector("#product-image");
     image.src = getProductImageUrl(data.image_url);
@@ -163,15 +195,30 @@ async function loadProduct() {
     };
     statusElement.hidden = true;
     detailElement.hidden = false;
+    const share = document.querySelector("#product-copy-link");
+    if (navigator.clipboard?.writeText) {
+      share.hidden = false;
+      share.addEventListener("click", async () => {
+        const status = document.querySelector("#product-share-status");
+        try {
+          const link = new URL("product.html", window.location.href);
+          link.searchParams.set("id", productId);
+          await navigator.clipboard.writeText(link.href);
+          status.textContent = "Record link copied.";
+        } catch {
+          status.textContent = "The link could not be copied. You can copy it from the address bar.";
+        }
+      });
+    }
     const addButton = document.querySelector("#product-add-to-cart");
     const quantityInput = document.querySelector("#product-quantity");
     quantityInput.step = "1";
     quantityInput.max = String(Math.max(1, stockIsValid ? stock : 0));
     addButton.disabled = !stockIsValid || stock < 1 || !priceIsValid || !isOnlineAvailable;
-    addButton.textContent = !isOnlineAvailable
-      ? "In-store only"
-      : stockIsValid && stock > 0 ? "Add to cart" : "Currently unavailable";
-    if (!isOnlineAvailable) {
+    addButton.textContent = stockIsValid && stock > 0
+      ? (isOnlineAvailable ? "Add to cart" : "In-store only")
+      : "Currently unavailable";
+    if (!isOnlineAvailable && stock > 0) {
       statusElement.textContent = "This record is available in store only.";
       statusElement.hidden = false;
     } else if (!priceIsValid) {

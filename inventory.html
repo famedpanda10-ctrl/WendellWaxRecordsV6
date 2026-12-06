@@ -56,12 +56,16 @@
                 <select id="inventory-filter">
                   <option value="all">All records</option>
                   <option value="featured">Featured only</option>
+                  <option value="online">Listed for online sale</option>
+                  <option value="new">Added in the last 30 days</option>
                 </select>
               </label>
               <label class="inventory-sort">
                 <span>Sort by</span>
                 <select id="inventory-sort">
                   <option value="title">Title</option>
+                  <option value="artist">Artist</option>
+                  <option value="price">Price</option>
                   <option value="recently-added">Recently added</option>
                 </select>
               </label>
@@ -70,9 +74,11 @@
                 <button class="sort-direction-button" id="sort-descending" type="button" aria-label="Sort Z to A" aria-pressed="false">↓</button>
                 <span id="sort-direction-label">A to Z</span>
               </div>
+              <button class="refresh-button" id="reset-inventory" type="button">Reset filters</button>
               <button class="refresh-button" id="refresh-inventory" type="button">Refresh inventory</button>
             </div>
           </div>
+          <p><a class="text-link" href="account.html">Record account &amp; wishlist</a></p>
           <p class="inventory-results-count" id="inventory-results-count" aria-live="polite">Loading inventory…</p>
           <div class="inventory-grid" id="inventory-grid" aria-live="polite"></div>
           <p class="inventory-empty-state" id="inventory-empty-state" hidden></p>

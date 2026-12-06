@@ -304,3 +304,50 @@
 @media (max-width: 760px) {
   .afterparty-main { grid-template-columns: minmax(0, 1fr); }
 }
+
+.main-nav > .account-nav-link {
+  min-width: 44px;
+  min-height: 44px;
+  border-color: var(--deep);
+  color: var(--deep);
+  background: var(--paper);
+}
+.main-nav > .account-nav-link:is(:hover, :focus-visible),
+.main-nav > .account-nav-link.is-owner {
+  color: white;
+  background: var(--deep);
+}
+.account-nav-icon {
+  position: relative;
+  width: 21px;
+  height: 21px;
+  display: inline-block;
+  flex: 0 0 21px;
+}
+.account-nav-icon::before,
+.account-nav-icon::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  border: 2px solid currentColor;
+}
+.account-nav-icon::before {
+  top: 1px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+.account-nav-icon::after {
+  bottom: 1px;
+  width: 17px;
+  height: 8px;
+  border-radius: 9px 9px 4px 4px;
+}
+.account-nav-label { display: none; }
+.site-header.nav-collapsed .main-nav.open > .account-nav-link {
+  display: flex;
+  align-items: center;
+  gap: .6rem;
+}
+.site-header.nav-collapsed .account-nav-label { display: inline; }

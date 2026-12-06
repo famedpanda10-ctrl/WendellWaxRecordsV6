@@ -598,3 +598,59 @@ if (printifyShopLink && printifyShopUrl) {
     // Keep the setup message visible until a valid published shop URL is supplied.
   }
 }
+
+async function configureAccountLink() {
+  const link = document.querySelector(".account-nav-link");
+  if (!link) return;
+
+  const label = link.querySelector(".account-nav-label");
+  const setDestination = isOwner => {
+    const name = isOwner ? "Store Manager" : "Record account";
+    link.href = isOwner ? "admin.html" : "account.html";
+    link.classList.toggle("is-owner", isOwner);
+    link.setAttribute("aria-label", name);
+    link.title = name;
+    label.textContent = isOwner ? name : "Account";
+    if (new URL(link.href).pathname === location.pathname) link.setAttribute("aria-current", "page");
+    else link.removeAttribute("aria-current");
+  };
+  setDestination(false);
+
+  try {
+    let client = window.supabaseClient;
+    if (!client && window.initializeSupabaseClient) {
+      if (!window.supabase?.createClient) {
+        await new Promise((resolve, reject) => {
+          const sdk = document.createElement("script");
+          sdk.src = "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2";
+          sdk.onload = resolve;
+          sdk.onerror = reject;
+          document.head.append(sdk);
+        });
+      }
+      client = window.initializeSupabaseClient();
+    }
+    if (!client?.auth || typeof client.rpc !== "function") return;
+
+    let revision = 0;
+    client.auth.onAuthStateChange((_event, session) => {
+      const current = ++revision;
+      setDestination(false);
+      if (!session?.user) return;
+      // Run the RPC after the SDK releases its auth callback lock.
+      setTimeout(async () => {
+        if (current !== revision) return;
+        try {
+          const { data, error } = await client.rpc("is_store_manager");
+          if (current === revision) setDestination(!error && data === true);
+        } catch {
+          if (current === revision) setDestination(false);
+        }
+      }, 0);
+    });
+  } catch {
+    // The normal account route remains usable while configuration or networking is unavailable.
+  }
+}
+
+configureAccountLink();

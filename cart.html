@@ -1,4 +1,4 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex, nofollow"><meta name="description" content="Review your selections from Wendell Wax Records before checking out."><title>Cart — Wendell Wax Records</title><link rel="icon" href="favicon.webp"><link rel="stylesheet" href="styles.css"><link rel="stylesheet" href="commerce.css"><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script><script src="supabase-config.js" defer></script><script src="site.js" defer></script><script src="cart.js" defer></script><script src="script.js" defer></script></head><body class="commerce-page">
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex, nofollow"><meta name="description" content="Review your selections from Wendell Wax Records before checking out."><title>Cart — Wendell Wax Records</title><link rel="icon" href="favicon.webp"><link rel="stylesheet" href="styles.css"><link rel="stylesheet" href="commerce.css"><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script><script src="supabase-config.js" defer></script><script src="shop-config.js" defer></script><script src="site.js" defer></script><script src="cart.js" defer></script><script src="script.js" defer></script></head><body class="commerce-page">
   <a class="skip-link" href="#main-content">Skip to content</a><div class="topline"><span>WENDELL, NORTH CAROLINA</span><span>THE WORLD’S ONLY DOG-OWNED AUDIO BOUTIQUE</span><span>3 N MAIN STREET</span></div>
   <header class="site-header">
     <a class="brand" href="index.html" aria-label="Wendell Wax Records home"><img class="brand-logo" src="assets/wwr-logo.webp" alt="Wendell Wax Records logo"><span>WENDELL WAX <b>RECORDS</b></span></a>
@@ -16,12 +16,13 @@
         <aside class="cart-summary" aria-label="Order summary">
           <h2>Order Summary</h2>
           <p class="cart-summary-subtotal"><span>Subtotal</span> <strong id="cart-page-subtotal">$0.00</strong></p>
-          <p class="cart-summary-note">Shipping and taxes are handled securely in Stripe Checkout.</p>
+          <p id="cart-payment-note" class="cart-summary-note" hidden>Shipping and taxes are shown in Stripe Checkout.</p>
           <form id="cart-checkout-form">
-            <label for="cart-email">Email for receipt</label>
-            <input id="cart-email" type="email" autocomplete="email" required placeholder="you@example.com">
-            <button id="cart-checkout-button" class="cart-button" type="submit">Continue to checkout</button>
-            <p id="cart-checkout-status" class="cart-checkout-status" role="status"></p>
+            <label id="cart-email-field" for="cart-email" hidden>Email for receipt
+              <input id="cart-email" type="email" autocomplete="email" required disabled placeholder="you@example.com">
+            </label>
+            <button id="cart-checkout-button" class="cart-button" type="submit" disabled>Continue to checkout</button>
+            <p id="cart-checkout-status" class="cart-checkout-status" role="status">Online record checkout is being set up.</p>
           </form>
         </aside>
       </div>

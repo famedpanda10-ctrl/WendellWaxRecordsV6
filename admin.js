@@ -390,5 +390,5 @@ if (db) {
   checkSession();
 } else {
   $('login-form').querySelector('button[type="submit"]').disabled = true;
-  message('Store Manager is unavailable. Check the Supabase connection before signing in.');
+  message('Store Manager is unavailable until Supabase is connected.', $('login-status'));
 }

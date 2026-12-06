@@ -82,7 +82,7 @@ async function renderAccount(session) {
 
 if (!accountDb) {
   accountLogin.hidden = true;
-  accountStatus.textContent = "Record accounts are unavailable right now. Guest browsing is still available.";
+  accountStatus.textContent = "Record accounts are being set up. You can still browse the site as a guest.";
 } else {
   accountLogin.addEventListener("submit", event => {
     event.preventDefault();

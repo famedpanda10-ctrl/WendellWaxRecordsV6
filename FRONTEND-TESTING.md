@@ -1,0 +1,38 @@
+# Frontend verification
+
+The browser suite starts its own static server, blocks external HTTPS requests and supplies product data only inside test pages. No fixture data ships in the storefront and the suite needs no credentials.
+
+From VS Code's PowerShell terminal:
+
+```powershell
+python -m pip install playwright==1.62.0
+python -m playwright install chromium
+npm install --prefix "$env:TEMP/wwr-browser" --no-audit --no-fund --save-exact axe-core@4.10.3
+$env:WWR_AXE_PATH = "$env:TEMP/wwr-browser/node_modules/axe-core/axe.min.js"
+python tests/browser_storefront.py
+python tests/check_site.py
+node --test tests/checkout-body.test.mjs
+```
+
+The route matrix covers 320, 375, 390, 768, 1024, 1280, 1440 and 1920 px. Axe covers the WCAG 2.2 AA rules supported by the tool. It is one part of accessibility verification. Retest with real devices, zoom, assistive technology and human review before claiming compliance.
+
+Guest wishlists and recent records stay in the current browser. They are separate from signed-in wishlists. The listening room plays a file the visitor selects locally. It saves the last position for that file and restores it when the visitor selects it again. It does not upload audio or resume playback automatically.
+
+The existing storefront fonts are served locally as Latin WOFF2 files. Fontsource licenses are in `assets/fonts`. The responsive homepage assets and gallery thumbnails are WebP derivatives of the existing artwork. The artwork dialog opens the original where a thumbnail is used.
+
+## Local mobile Lighthouse comparison
+
+Lighthouse 12.8.2, headless Chromium, default mobile throttling, one run per build on a local static server. Baseline was the merged placeholder release (aad13e2). Scores are laboratory measurements.
+
+| Metric | Baseline | Frontend branch |
+| --- | ---: | ---: |
+| Performance | 78 | 88 |
+| Accessibility | 95 | 100 |
+| SEO | 100 | 100 |
+| Largest Contentful Paint | 5.5 s | 3.4 s |
+| Cumulative Layout Shift | 0 | 0 |
+| Homepage transfer size | 1,598 KiB | 463 KiB |
+
+The performance score and LCP still miss the targets of 95 and 2.5 s. No field INP measurement was collected. Production hosting and device performance require separate measurement.
+
+Online checkout remains disabled. These checks do not connect to Supabase, Stripe, Fourthwall, Printify or hosted authentication.

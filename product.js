@@ -103,30 +103,18 @@ function updateProductMetadata(product) {
 }
 
 function showRecentlyViewed(product) {
-  const storageKey = "wendell-recent-records";
-  try {
-    const history = JSON.parse(localStorage.getItem(storageKey) || "[]");
-    const previous = Array.isArray(history) ? history.filter(entry =>
-      entry && typeof entry.id === "string" && PRODUCT_ID_PATTERN.test(entry.id) &&
-      entry.id !== product.id && typeof entry.title === "string" && entry.title.length <= 240
-    ).slice(0, 5) : [];
-    const list = document.querySelector("#recent-records-list");
-    for (const entry of previous) {
-      const row = document.createElement("li");
-      const link = document.createElement("a");
-      link.href = `product.html?id=${encodeURIComponent(entry.id)}`;
-      link.textContent = entry.title;
-      row.append(link);
-      list.append(row);
-    }
-    document.querySelector("#recent-records").hidden = previous.length === 0;
-    localStorage.setItem(storageKey, JSON.stringify([
-      { id: product.id, title: (product.title || "Untitled record").slice(0, 240) },
-      ...previous
-    ].slice(0, 5)));
-  } catch {
-    // Browsing history is optional when storage is unavailable.
+  const list = document.querySelector("#recent-records-list");
+  const previous = window.WendellRecords.read("recent").filter(entry => entry.id !== product.id.toLowerCase());
+  for (const entry of previous) {
+    const row = document.createElement("li");
+    const link = document.createElement("a");
+    link.href = `product.html?id=${encodeURIComponent(entry.id)}`;
+    link.textContent = entry.title;
+    row.append(link);
+    list.append(row);
   }
+  document.querySelector("#recent-records").hidden = previous.length === 0;
+  window.WendellRecords.remember(product);
 }
 
 async function loadProduct() {
@@ -152,6 +140,7 @@ async function loadProduct() {
     }
     loadedProduct = data;
     showRecentlyViewed(data);
+    document.querySelector("#product-guest-save").append(window.WendellRecords.button(data));
     const account = new URL("account.html", window.location.href);
     account.searchParams.set("save", productId);
     document.querySelector("#product-save-link").href = account.href;
@@ -180,11 +169,13 @@ async function loadProduct() {
       : "Currently unavailable";
     document.querySelector("#product-description").textContent = data.description || "No description has been added for this record.";
     const image = document.querySelector("#product-image");
-    image.src = getProductImageUrl(data.image_url);
     image.alt = data.image_url
       ? `Cover art for ${data.title || "this record"}${data.artist ? ` by ${data.artist}` : ""}`
       : "Wendell Wax Records logo";
+    const zoom = document.querySelector("#product-image-zoom");
+    image.onload = () => { zoom.disabled = false; };
     image.onerror = () => {
+      zoom.disabled = true;
       if (image.src !== PRODUCT_IMAGE_FALLBACK) {
         image.src = PRODUCT_IMAGE_FALLBACK;
         image.alt = "Wendell Wax Records logo";
@@ -193,6 +184,7 @@ async function loadProduct() {
         image.parentElement.classList.add("product-detail-art-empty");
       }
     };
+    image.src = getProductImageUrl(data.image_url);
     statusElement.hidden = true;
     detailElement.hidden = false;
     const share = document.querySelector("#product-copy-link");

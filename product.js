@@ -108,14 +108,21 @@ async function loadProduct() {
     statusElement.textContent = "No record was selected. Return to the inventory and choose a record.";
     return;
   }
+  if (!window.supabaseClient) {
+    statusElement.textContent = "Record details are unavailable right now. Please try again later or contact the shop.";
+    return;
+  }
   try {
     const { data, error } = await window.supabaseClient
       .from("inventory_items")
       .select("id, title, artist, description, price, quantity, reserved_quantity, condition, format, image_url, is_available_online")
       .eq("id", productId)
-      .single();
+      .maybeSingle();
     if (error) throw error;
-    if (!data) throw new Error("The requested product was not found.");
+    if (!data) {
+      statusElement.textContent = "This record could not be found. It may have been removed from the inventory.";
+      return;
+    }
     loadedProduct = data;
 
     updateProductMetadata(data);
@@ -193,7 +200,7 @@ async function loadProduct() {
     });
   } catch (error) {
     console.error("Could not load product details:", error);
-    statusElement.textContent = "This record could not be found. It may have been removed from the inventory.";
+    statusElement.textContent = "Record details could not be loaded. Please try again later.";
   }
 }
 

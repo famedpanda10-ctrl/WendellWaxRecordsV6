@@ -155,7 +155,11 @@ function renderCartPage() {
 
   checkoutButton.disabled =
     items.length === 0 ||
+    !window.supabaseClient ||
     checkoutInProgress;
+  if (!window.supabaseClient) {
+    checkoutStatus.textContent = "Online checkout is unavailable right now. Please try again later.";
+  }
 }
 
 list.addEventListener("change", event => {
@@ -301,7 +305,7 @@ checkoutForm.addEventListener("submit", async event => {
 
     checkoutInProgress = false;
 
-    checkoutButton.disabled = false;
+    renderCartPage();
     checkoutButton.textContent = "Continue to checkout";
 
   } finally {

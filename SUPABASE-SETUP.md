@@ -114,6 +114,7 @@ For guest Stripe checkout, also apply the commerce migrations in this order afte
 3. `supabase/migrations/202612050001_checkout_reservations_and_idempotency.sql`.
 4. `supabase/migrations/202612050002_public_form_policy_hardening.sql`.
 5. `supabase/migrations/202612050003_checkout_session_binding.sql`.
+6. `supabase/migrations/202612050004_owner_overview.sql` (replace the owner UID placeholder with the same Auth UID used by the earlier owner policies).
 
 The third migration adds reserved-stock tracking and payment validation; the fourth hardens public-form insert policies. Both are additive and do not reset existing data. Apply them before deploying the updated checkout and webhook functions. Review `BACKEND-SETUP.md` for Stripe secrets, CORS origins, webhook subscriptions, and required scheduled cleanup.
 
@@ -154,3 +155,7 @@ After local testing, commit and push the changed files to the existing GitHub re
 - The SQL binds write access to one specific Auth user UID. If you change the owner account, update the UID in the RLS policies.
 - Public music and product images are downloadable by anyone because the buckets are public. Do not upload private or unlicensed material.
 - This starter manager does not implement sales checkout or decrement inventory automatically; it manages catalogue quantities only.
+
+## Owner overview
+
+After applying migration 6, sign in to Store Manager and choose **Overview**. Select 7, 30, or 90 days and use **Refresh overview** to reload database-backed sales and order counts. The inventory snapshot is current across all dates. Daily sales use UTC and the date the order was placed. Retail inventory value counts priced units at their listing price, including reserved units. Acquisition costs are not tracked.

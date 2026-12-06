@@ -125,3 +125,19 @@
 }
 
 .skip-link:focus { transform: translateY(0); }
+
+.admin-metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+  gap: .75rem;
+}
+.admin-metrics > div {
+  padding: .8rem 1rem;
+  border: 1px solid var(--line);
+  background: var(--cream);
+}
+.admin-metrics dd {
+  margin: .2rem 0 0;
+  font-weight: 700;
+  font-size: 1.25rem;
+}

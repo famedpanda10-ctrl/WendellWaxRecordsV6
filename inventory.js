@@ -37,13 +37,18 @@ function getInventoryImageUrl(value) {
 }
 
 function updateSortDirectionControls() {
-  const alphabeticalSort = inventorySort.value === "title";
+  const labels = {
+    title: ["A to Z", "Z to A"], artist: ["A to Z", "Z to A"],
+    price: ["Lowest price", "Highest price"], "recently-added": ["Oldest first", "Newest first"]
+  }[inventorySort.value];
   const ascending = inventorySortDirection === "asc";
   sortAscendingButton.classList.toggle("active", ascending);
   sortAscendingButton.setAttribute("aria-pressed", String(ascending));
   sortDescendingButton.classList.toggle("active", !ascending);
   sortDescendingButton.setAttribute("aria-pressed", String(!ascending));
-  sortDirectionLabel.textContent = ascending ? (alphabeticalSort ? "A to Z" : "Oldest first") : (alphabeticalSort ? "Z to A" : "Newest first");
+  sortDirectionLabel.textContent = labels[ascending ? 0 : 1];
+  sortAscendingButton.setAttribute("aria-label", labels[0]);
+  sortDescendingButton.setAttribute("aria-label", labels[1]);
 }
 
 function renderInventory() {
@@ -145,6 +150,8 @@ function setInventorySearch(query) {
   inventorySearch.value = query;
   if (headerSearchInput) headerSearchInput.value = query;
   inventoryPage = 1;
+  inventoryRequestId++;
+  inventoryLoadState = "loading";
   renderInventory();
   clearTimeout(inventorySearchTimer);
   inventorySearchTimer = setTimeout(loadInventory, 250);
@@ -154,14 +161,24 @@ if (headerSearchInput) headerSearchInput.value = inventorySearch.value;
 inventorySearch.addEventListener("input", () => setInventorySearch(inventorySearch.value));
 headerSearchInput?.addEventListener("input", () => setInventorySearch(headerSearchInput.value));
 inventoryFilter.addEventListener("change", () => { inventoryPage = 1; loadInventory(); });
-inventorySort.addEventListener("change", () => { inventorySortDirection = inventorySort.value === "title" ? "asc" : "desc"; inventoryPage = 1; loadInventory(); });
+inventorySort.addEventListener("change", () => { inventorySortDirection = inventorySort.value === "recently-added" ? "desc" : "asc"; inventoryPage = 1; loadInventory(); });
 sortAscendingButton.addEventListener("click", () => { inventorySortDirection = "asc"; inventoryPage = 1; loadInventory(); });
 sortDescendingButton.addEventListener("click", () => { inventorySortDirection = "desc"; inventoryPage = 1; loadInventory(); });
 previousInventoryPage.addEventListener("click", () => { inventoryPage--; loadInventory(); });
 nextInventoryPage.addEventListener("click", () => { inventoryPage++; loadInventory(); });
 refreshInventoryButton.addEventListener("click", loadInventory);
+document.querySelector("#reset-inventory").addEventListener("click", () => {
+  inventorySearch.value = "";
+  if (headerSearchInput) headerSearchInput.value = "";
+  inventoryFilter.value = "all";
+  inventorySort.value = "title";
+  inventorySortDirection = "asc";
+  inventoryPage = 1;
+  loadInventory();
+});
 
 async function loadInventory() {
+  clearTimeout(inventorySearchTimer);
   if (!window.supabaseClient) {
     inventoryLoadState = "unavailable";
     inventoryImageBridgeStatus.hidden = true;
@@ -182,11 +199,16 @@ async function loadInventory() {
       request = request.or(`title.ilike.%${searchTerm}%,artist.ilike.%${searchTerm}%`);
     }
     if (inventoryFilter.value === "featured") request = request.eq("featured", true);
-    const sortColumn = inventorySort.value === "title" ? "title" : "date_added";
+    if (inventoryFilter.value === "online") request = request.eq("is_available_online", true);
+    if (inventoryFilter.value === "new") {
+      request = request.gte("date_added", new Date(Date.now() - 30 * 86400000).toISOString());
+    }
+    const sortColumn = inventorySort.value === "recently-added" ? "date_added" : inventorySort.value;
     request = request
       .order(sortColumn, { ascending: inventorySortDirection === "asc", nullsFirst: false })
       .order("row_order", { ascending: true })
       .order("created_at", { ascending: false })
+      .order("id", { ascending: true })
       .range((inventoryPage - 1) * inventoryPageSize, inventoryPage * inventoryPageSize - 1);
     const { data, error, count } = await request;
     if (error) throw error;

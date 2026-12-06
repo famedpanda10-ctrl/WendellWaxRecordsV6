@@ -7,3 +7,11 @@
   align-items: baseline;
   gap: 12px;
 }
+
+#recent-records {
+  margin-top: 2rem;
+}
+#recent-records a {
+  text-decoration: underline;
+  text-underline-offset: .15em;
+}

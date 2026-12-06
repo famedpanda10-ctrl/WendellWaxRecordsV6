@@ -19,9 +19,12 @@
           <p id="product-price" class="product-detail-price"></p>
           <div class="product-detail-facts">
             <div><span>Condition</span><strong id="product-condition"></strong></div>
+            <div><span>Genre</span><strong id="product-genre"></strong></div>
             <div><span>Type / Format</span><strong id="product-format"></strong></div>
             <div><span>Availability</span><strong id="product-stock"></strong></div>
           </div>
+          <button class="cart-button" id="product-copy-link" type="button" hidden>Copy record link</button>
+          <p id="product-share-status" role="status"></p>
           <section class="product-description"><h2>Description</h2><p id="product-description"></p></section>
           <div class="product-purchase">
             <label for="product-quantity">Quantity</label>
@@ -32,5 +35,9 @@
           </div>
         </div>
       </article>
+      <section id="recent-records" aria-labelledby="recent-records-title" hidden>
+        <h2 id="recent-records-title">Recently viewed records</h2>
+        <ul id="recent-records-list"></ul>
+      </section>
     </div>
   </main><footer class="site-footer"><a class="brand footer-brand" href="index.html"><img class="brand-logo" src="assets/wwr-logo.webp" alt="Wendell Wax Records logo"><span>WENDELL WAX <b>RECORDS</b></span></a><p>AN AUDIO BOUTIQUE<br>DOWNTOWN WENDELL, NORTH CAROLINA</p><div class="footer-right"><span>© <span id="year">2026</span> WENDELL WAX RECORDS</span></div></footer></body></html>

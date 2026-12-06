@@ -21,3 +21,46 @@
 #cart-page-list button,
 #cart-page-list input { min-height: 44px; }
 #product-image-zoom { margin: .6rem; }
+
+.inventory-search-tools {
+  --inventory-control-height: 48px;
+}
+.inventory-search-tools > label {
+  min-width: 0;
+}
+.inventory-search-tools > .inventory-search { flex: 1 1 14rem; }
+.inventory-search-tools > .inventory-filter { flex: 1 1 14rem; }
+.inventory-search-tools > .inventory-sort { flex: 1 1 10rem; }
+.inventory-search-tools :is(input, select) {
+  width: 100%;
+  min-width: 0;
+  height: var(--inventory-control-height);
+}
+.inventory-search-field {
+  display: block;
+  position: relative;
+}
+.inventory-search-field .search-icon {
+  position: absolute;
+  inset-inline-start: .85rem;
+  top: 50%;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+.inventory-search-field input {
+  padding-inline-start: 2rem;
+}
+.inventory-sort-directions {
+  display: flex;
+  align-items: center;
+  gap: .3rem;
+}
+.inventory-search-tools button {
+  min-height: var(--inventory-control-height);
+}
+@media (max-width: 600px) {
+  .inventory-search-tools > .inventory-search { flex-basis: 100%; }
+  .inventory-search-tools > :is(.inventory-filter, .inventory-sort) {
+    flex-basis: min(100%, 8rem);
+  }
+}

@@ -64,3 +64,11 @@
     flex-basis: min(100%, 8rem);
   }
 }
+
+.product-image-options:not([hidden]) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .4rem;
+  padding: .6rem;
+}
+.product-image-options [aria-pressed="true"] { outline: 2px solid var(--deep); outline-offset: 2px; }

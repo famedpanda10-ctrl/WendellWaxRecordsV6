@@ -5,7 +5,7 @@ const wishlistForm = wishlistNode("wishlist-form");
 const wishlistResults = wishlistNode("wishlist-records");
 const wishlistLabels = {
   in: "In Stock", out: "Out of Stock", missing: "Not Currently in Inventory",
-  possible: "Possible Match", multiple: "Multiple Matches Found", unavailable: "Availability Unavailable"
+  possible: "No confirmed stock", store: "In Store Only", unavailable: "Availability Unavailable"
 };
 const textFields = ["album_name", "song_title", "artist", "preferred_format", "preferred_condition", "notes"];
 const money = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
@@ -16,6 +16,10 @@ let checkedAt = "";
 let editing = null;
 let restoredFocus;
 let availabilityKnown = false;
+let offset = 0;
+let summary = null;
+let searchTimer;
+const pageSize = 12;
 
 function node(tag, text = "") {
   const item = document.createElement(tag);
@@ -34,10 +38,9 @@ function button(text, action) {
 function statusOf(entry) {
   if (!availabilityKnown) return "unavailable";
   if (!entry.match_count) return "missing";
-  if (entry.match_count > 1) return "multiple";
-  const [product] = entry.products;
-  if (!product?.confirmed) return "possible";
-  return product.available_quantity > 0 ? "in" : "out";
+  if (entry.online) return "in";
+  if (entry.in_store) return "store";
+  return entry.confirmed_count ? "out" : "possible";
 }
 
 function showForm(entry, trigger) {
@@ -61,17 +64,17 @@ function hideForm() {
 }
 
 function imageFor(product) {
-  if (!product.image_url) return null;
+  const fallback = new URL("assets/wwr-logo-small.webp", location.href).href;
   try {
-    const url = new URL(product.image_url, location.href);
-    if (url.protocol !== "https:" && url.origin !== location.origin) return null;
+    const url = new URL(product.image_url || fallback, location.href);
+    if ((url.protocol !== "https:" && url.origin !== location.origin) || url.username || url.password) return null;
     const image = document.createElement("img");
     image.src = url.href;
     image.alt = "";
     image.width = 64;
     image.height = 64;
     image.loading = "lazy";
-    image.addEventListener("error", () => image.remove(), { once: true });
+    image.addEventListener("error", () => { image.src = fallback; }, { once: true });
     return image;
   } catch {
     return null;
@@ -84,7 +87,7 @@ function renderProduct(product) {
   const link = node("a", [product.title, product.artist].filter(Boolean).join(" · "));
   link.href = `product.html?id=${encodeURIComponent(product.id)}`;
   const state = product.available_quantity > 0
-    ? (product.is_available_online ? "In stock online" : "In store only") : "Out of stock";
+    ? (product.is_available_online && Number(product.price) >= .5 ? "In stock online" : "In store only") : "Out of stock";
   const details = [
     product.format, product.condition,
     product.price == null ? null : money.format(product.price),
@@ -104,30 +107,21 @@ function renderProduct(product) {
 }
 
 function renderWishlist() {
-  const filter = wishlistNode("wishlist-filter").value;
-  const sort = wishlistNode("wishlist-sort").value;
-  const matches = entries.filter(entry => filter === "all" || statusOf(entry) === filter);
-  const price = entry => Math.min(...entry.products.filter(p => p.price != null).map(p => Number(p.price)));
-  if (sort === "album" || sort === "artist") {
-    const field = sort === "album" ? "album_name" : "artist";
-    matches.sort((a, b) => (a[field] || "").localeCompare(b[field] || ""));
-  }
-  if (sort === "availability") matches.sort((a, b) => wishlistLabels[statusOf(a)].localeCompare(wishlistLabels[statusOf(b)]));
-  if (sort === "price") matches.sort((a, b) => price(a) === price(b) ? 0 : price(a) < price(b) ? -1 : 1);
-
-  const available = availabilityKnown
-    ? entries.filter(entry => entry.products.some(product => product.confirmed && product.available_quantity > 0)).length
-    : null;
+  const count = summary?.total ?? entries.length;
   const headerLink = document.querySelector(".wishlist-nav-link");
-  if (headerLink) headerLink.setAttribute("aria-label", `Wishlist, ${entries.length} saved records`);
-  wishlistNode("wishlist-summary").textContent =
-    `${entries.length} records${available === null ? "" : ` · ${available} with available matches`}`;
+  if (headerLink) headerLink.setAttribute("aria-label", `Wishlist, ${count} saved records`);
+  const summaryText = summary ? `${count} records · ${summary.available} available matches` : `${count} records`;
+  wishlistNode("wishlist-summary").textContent = summaryText;
   wishlistResults.replaceChildren();
   const empty = wishlistNode("wishlist-empty");
-  empty.hidden = matches.length > 0;
-  empty.textContent = entries.length ? "No saved records match this filter." : "No records to display. Add a record to start tracking.";
+  empty.hidden = entries.length > 0;
+  empty.textContent = count ? "No saved records match this view." : "No records to display. Add a record to start tracking.";
+  const total = summary?.filtered_total ?? 0;
+  wishlistNode("wishlist-page-number").textContent = total ? `Showing ${offset + 1}–${offset + entries.length} of ${total}` : "";
+  wishlistNode("wishlist-previous").disabled = offset === 0;
+  wishlistNode("wishlist-next").disabled = offset + pageSize >= total;
 
-  for (const entry of matches) {
+  for (const entry of entries) {
     const card = node("article");
     card.className = "wishlist-card";
     const title = entry.album_name || entry.song_title || entry.artist || "Saved record";
@@ -138,6 +132,10 @@ function renderWishlist() {
     const status = node("p", wishlistLabels[statusOf(entry)]);
     status.className = "wishlist-availability";
     card.append(status);
+    if (entry.match_count > 1) card.append(node("p", `${entry.match_count} matches · ${entry.confirmed_count} confirmed`));
+    else if (entry.match_count === 1 && !entry.confirmed_count) card.append(node("p", "Possible match"));
+    if (entry.created_at) card.append(node("p", `Added ${new Date(entry.created_at).toLocaleDateString()}`));
+    if (entry.collected) card.append(node("p", "Collected"));
     if (checkedAt) card.append(node("p", `Last checked: ${new Date(checkedAt).toLocaleString()}`));
     if (entry.notes) card.append(node("p", entry.notes));
     if (entry.products.length) {
@@ -145,7 +143,30 @@ function renderWishlist() {
       list.className = "wishlist-matches";
       entry.products.forEach(product => list.append(renderProduct(product)));
       card.append(list);
-      if (entry.match_count > entry.products.length) card.append(node("p", `Showing ${entry.products.length} of ${entry.match_count} matches.`));
+      if (entry.match_count > entry.products.length) {
+        let shown = entry.products.length;
+        const more = button("Show more matches", async event => {
+          const request = requestVersion;
+          const control = event.currentTarget;
+          control.disabled = true;
+          try {
+            const { data, error } = await wishlistDb.rpc("wishlist_product_page", { p_entry: entry.id, p_offset: shown });
+            if (request !== requestVersion) return;
+            if (error) throw error;
+            const products = data?.products || [];
+            products.forEach(product => list.append(renderProduct(product)));
+            shown += products.length;
+            if (!products.length || shown >= entry.match_count) control.remove();
+            if (products.length) list.children[shown - products.length]?.querySelector("a")?.focus();
+            else wishlistStatus.textContent = "No additional matches were returned. Refresh to check for changes.";
+          } catch {
+            if (request === requestVersion) wishlistStatus.textContent = "More matches could not be loaded. Please try again.";
+          } finally {
+            control.disabled = false;
+          }
+        });
+        card.append(more);
+      }
     }
     const actions = node("div");
     actions.className = "wishlist-tools";
@@ -158,20 +179,31 @@ function renderWishlist() {
     remove.setAttribute("aria-label", `Remove ${title} from wishlist`);
     const notify = button(entry.notify ? "Turn notifications off" : "Turn notifications on", event =>
       mutate(event.currentTarget, () => wishlistDb.from("customer_wishlist").update({ notify: !entry.notify }).eq("id", entry.id)));
-    actions.append(edit, remove, notify);
+    const collect = button(entry.collected ? "Mark as uncollected" : "Mark as collected", event =>
+      mutate(event.currentTarget, () => wishlistDb.from("customer_wishlist").update({ collected: !entry.collected }).eq("id", entry.id)));
+    actions.append(edit, remove, notify, collect);
     card.append(actions);
     wishlistResults.append(card);
   }
 }
 
 async function loadWishlist() {
+  clearTimeout(searchTimer);
   const session = wishlistSession;
   const version = ++requestVersion;
   wishlistStatus.textContent = "Checking wishlist availability…";
   try {
-    const { data, error } = await wishlistDb.rpc("refresh_wishlist_matches");
+    const { data, error } = await wishlistDb.rpc("refresh_wishlist_page", {
+      p_offset: offset, p_search: wishlistNode("wishlist-search").value.trim(),
+      p_filter: wishlistNode("wishlist-filter").value, p_sort: wishlistNode("wishlist-sort").value
+    });
     if (version !== requestVersion || !session) return;
     if (error) throw error;
+    if (offset > 0 && offset >= data.filtered_total) {
+      offset = Math.max(0, Math.floor((data.filtered_total - 1) / pageSize) * pageSize);
+      return loadWishlist();
+    }
+    summary = data;
     entries = data.entries;
     availabilityKnown = true;
     checkedAt = data.checked_at;
@@ -180,11 +212,12 @@ async function loadWishlist() {
     if (version !== requestVersion) return;
     availabilityKnown = false;
     checkedAt = "";
+    summary = null;
     if (!entries.length && session) {
       try {
         const { data, error } = await wishlistDb.from("customer_wishlist")
           .select("id,album_name,song_title,artist,preferred_format,preferred_condition,max_price,notes,notify")
-          .eq("user_id", session.user.id).order("created_at", { ascending: false }).limit(100);
+          .eq("user_id", session.user.id).order("created_at", { ascending: false }).range(offset, offset + pageSize - 1);
         if (version !== requestVersion) return;
         if (!error && Array.isArray(data)) entries = data;
       } catch {
@@ -206,6 +239,7 @@ async function mutate(control, action, closeForm = false) {
     if (session !== wishlistSession) return;
     if (error) throw error;
     if (closeForm) hideForm();
+    window.dispatchEvent(new Event("wendell-wishlist-change"));
     await loadWishlist();
     if (!control.isConnected && session === wishlistSession) wishlistNode("wishlist-refresh").focus();
   } catch (error) {
@@ -219,8 +253,17 @@ async function mutate(control, action, closeForm = false) {
 wishlistNode("wishlist-add").addEventListener("click", event => showForm(null, event.currentTarget));
 wishlistNode("wishlist-cancel").addEventListener("click", hideForm);
 wishlistNode("wishlist-refresh").addEventListener("click", loadWishlist);
-wishlistNode("wishlist-filter").addEventListener("change", renderWishlist);
-wishlistNode("wishlist-sort").addEventListener("change", renderWishlist);
+for (const id of ["wishlist-filter", "wishlist-sort"]) {
+  wishlistNode(id).addEventListener("change", () => { offset = 0; loadWishlist(); });
+}
+wishlistNode("wishlist-search").addEventListener("input", () => {
+  offset = 0;
+  requestVersion++;
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(loadWishlist, 250);
+});
+wishlistNode("wishlist-previous").addEventListener("click", () => { offset = Math.max(0, offset - pageSize); loadWishlist(); });
+wishlistNode("wishlist-next").addEventListener("click", () => { offset += pageSize; loadWishlist(); });
 wishlistForm.addEventListener("submit", event => {
   event.preventDefault();
   if (!wishlistSession || !event.submitter) return;
@@ -247,6 +290,9 @@ if (!wishlistDb?.auth) {
     document.querySelector(".wishlist-nav-link")?.setAttribute("aria-label", "Wishlist");
     requestVersion++;
     entries = [];
+    offset = 0;
+    summary = null;
+    clearTimeout(searchTimer);
     checkedAt = "";
     availabilityKnown = false;
     wishlistResults.replaceChildren();

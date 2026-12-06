@@ -9,14 +9,27 @@
   <div class="cart-page-inner">
     <h1>Record account</h1>
     <p id="account-status" role="status"></p>
+    <section id="account-auth" aria-label="Access your account">
     <form id="account-login">
+      <h2>Sign in</h2>
       <p>Create a free account or sign in to save records and track their availability.</p>
       <p><label for="account-email">Email</label> <input id="account-email" type="email" autocomplete="email" required maxlength="254"></p>
       <p><label for="account-password">Password</label> <input id="account-password" type="password" autocomplete="current-password" required></p>
       <button class="cart-button" type="submit" name="action" value="signin">Sign in</button>
-      <button class="cart-button" type="submit" name="action" value="register">Create account</button>
+      <button class="record-action" id="account-password-toggle" type="button" aria-controls="account-password">Show password</button>
       <button class="cart-button" type="submit" name="action" value="reset" formnovalidate>Send password reset</button>
     </form>
+    <details id="account-register-panel">
+      <summary>Create an account</summary>
+      <form id="account-register">
+        <label for="register-email">Registration email</label><input id="register-email" type="email" autocomplete="email" maxlength="254" required>
+        <label for="register-password">Choose password</label><input id="register-password" type="password" autocomplete="new-password" minlength="8" aria-describedby="register-password-help" required>
+        <p id="register-password-help">Use at least eight characters.</p>
+        <label for="register-confirm">Confirm password</label><input id="register-confirm" type="password" autocomplete="new-password" minlength="8" required>
+        <button class="cart-button" type="submit">Create account</button>
+      </form>
+    </details>
+    </section>
     <form id="account-recovery" hidden>
       <p><label for="account-new-password">New password</label> <input id="account-new-password" type="password" autocomplete="new-password" minlength="8" required></p>
       <button class="cart-button" type="submit">Update password</button>
@@ -40,7 +53,7 @@
       <section id="account-orders" class="account-panel"><h2>Orders</h2><p>Online order history will be available when order tracking is connected.</p></section>
       <section id="account-notifications" class="account-panel"><h2>Notification preferences</h2>
         <label><input type="checkbox" id="account-notify" form="account-settings-form"> Enable wishlist notifications</label>
-        <ul id="account-notification-list"></ul><p>Email notifications are not enabled yet.</p>
+        <p id="account-notification-count" role="status"></p><button class="record-action" id="account-mark-read" type="button" hidden>Mark all as read</button><ul id="account-notification-list"></ul><p>Email notifications are not enabled yet.</p>
       </section>
       <section id="account-settings" class="account-panel"><h2>Account settings</h2>
         <form id="account-settings-form">

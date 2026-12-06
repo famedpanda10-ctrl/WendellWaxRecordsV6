@@ -633,13 +633,45 @@ async function configureAccountLink() {
     if (!client?.auth || typeof client.rpc !== "function") return;
 
     let revision = 0;
+    let countRevision = 0;
+    let activeUserId = null;
+    const wishlistLink = document.querySelector(".wishlist-nav-link");
+    const updateCount = async () => {
+      const request = ++countRevision;
+      const userId = activeUserId;
+      if (!wishlistLink) return;
+      if (!userId) {
+        wishlistLink.setAttribute("aria-label", "Wishlist");
+        wishlistLink.title = "Wishlist";
+        return;
+      }
+      try {
+        const { count, error } = await client.from("customer_wishlist").select("id", { count: "exact", head: true })
+          .eq("user_id", userId);
+        if (request !== countRevision || error || !Number.isInteger(count)) return;
+        const label = `Wishlist, ${count} saved records`;
+        wishlistLink.setAttribute("aria-label", label);
+        wishlistLink.title = label;
+      } catch {
+        // Navigation remains usable if the count is temporarily unavailable.
+      }
+    };
+    window.addEventListener("wendell-wishlist-change", updateCount);
     client.auth.onAuthStateChange((_event, session) => {
       const current = ++revision;
+      countRevision++;
       setDestination(false);
-      if (!session?.user) return;
+      activeUserId = session?.user?.id || null;
+      wishlistLink?.setAttribute("aria-label", "Wishlist");
+      if (wishlistLink) wishlistLink.title = "Wishlist";
+      if (!activeUserId) {
+        updateCount();
+        return;
+      }
       // Run the RPC after the SDK releases its auth callback lock.
       setTimeout(async () => {
         if (current !== revision) return;
+        updateCount();
         try {
           const { data, error } = await client.rpc("is_store_manager");
           if (current === revision) setDestination(!error && data === true);

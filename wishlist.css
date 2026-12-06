@@ -43,3 +43,35 @@
 .wishlist-matches img { object-fit: cover; border-radius: .35rem; }
 .account-panel { margin-block: 1.15rem; }
 .account-panel img { object-fit: cover; border-radius: 50%; }
+
+#account-auth,
+#account-recovery {
+  max-width: 36rem;
+  margin-block: 1rem;
+}
+#account-auth form,
+#account-recovery,
+#account-member .account-panel {
+  padding: clamp(1rem, 3vw, 1.5rem);
+  background: var(--cream);
+  border: 1px solid var(--line);
+  border-radius: .5rem .5rem 1.35rem .5rem;
+}
+#account-auth details { margin-top: 1rem; }
+#account-auth summary { padding-block: .6rem; font-weight: 700; }
+#account-auth summary:focus-visible { outline-offset: .2rem; }
+#account-member:not([hidden]) {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+}
+#account-member .account-shortcuts,
+#account-profile,
+#account-settings { grid-column: 1 / -1; }
+#account-member .account-panel { margin: 0; overflow-wrap: anywhere; }
+.wishlist-card > h2 { margin-bottom: .35rem; }
+.wishlist-card .wishlist-availability { margin-bottom: .35rem; }
+
+@media (max-width: 650px) {
+  #account-member:not([hidden]) { grid-template-columns: minmax(0, 1fr); }
+}

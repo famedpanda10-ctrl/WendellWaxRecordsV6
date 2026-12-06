@@ -116,6 +116,7 @@ For guest Stripe checkout, also apply the commerce migrations in this order afte
 5. `supabase/migrations/202612050003_checkout_session_binding.sql`.
 6. `supabase/migrations/202612050004_owner_overview.sql` (replace the owner UID placeholder with the same Auth UID used by the earlier owner policies).
 7. `supabase/migrations/202612050005_intelligent_wishlist.sql`.
+8. `supabase/migrations/202612050006_wishlist_refinement.sql`.
 
 The third migration adds reserved-stock tracking and payment validation; the fourth hardens public-form insert policies. Both are additive and do not reset existing data. Apply them before deploying the updated checkout and webhook functions. Review `BACKEND-SETUP.md` for Stripe secrets, CORS origins, webhook subscriptions, and required scheduled cleanup.
 
@@ -175,4 +176,8 @@ Deploy the matching frontend after the migration. Use the existing `account.html
 
 Owners can enter one verified track per line in **Store Manager → Manage inventory**. The wishlist only uses those track listings when matching songs. **Store Manager → Overview** shows demand aggregates for records tracked by at least two different customers.
 
-Wishlist refresh checks the newest 100 entries and returns up to 12 candidate listings per entry. Availability notices are created on refresh when an opted-in record changes from unavailable to available online. Initial checks establish a baseline. No schedule or email delivery is enabled by this release.
+After migration 8, wishlists and matching listings are paginated in groups of 12. Search and filters evaluate the complete saved list. Owner reports use aggregates from at least two distinct customers, with the same threshold for smaller groups displayed in the report.
+
+Wishlist refresh still records availability transitions for entries on the current page. To prepare background checks later, use a trusted database scheduler or a service-role request to run `select public.process_wishlist_availability(100);` in the isolated test project. The first check records a baseline and repeated checks skip entries checked in the prior five minutes. Later newly qualifying product IDs produce in-account notices for opted-in customers. No job or email delivery is installed by the migration. Configure a cadence only after measuring batch duration and reviewing volume.
+
+For an existing project, apply migration 8 in **SQL Editor → New query** before publishing the updated frontend. Verify the owner and customer accounts, wishlist paging, availability notices, and recent inventory history with test data. Fresh installations follow steps 1–8 in order. This migration adds fields and functions without changing the existing Stripe or external shop settings.

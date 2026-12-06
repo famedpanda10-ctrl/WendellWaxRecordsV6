@@ -214,6 +214,11 @@ checkoutForm.addEventListener("submit", async event => {
 
   if (!checkoutForm.reportValidity()) return;
 
+  if (!window.supabaseClient) {
+    checkoutStatus.textContent = "Online checkout is unavailable right now. Please try again later.";
+    return;
+  }
+
   checkoutInProgress = true;
 
   checkoutButton.disabled = true;

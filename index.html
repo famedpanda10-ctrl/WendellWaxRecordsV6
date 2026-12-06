@@ -39,8 +39,10 @@
   </script>
   <link rel="icon" href="favicon.webp" type="image/webp">
   <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="home.css">
 </head>
-<body>
+<body class="home-page">
+  <a class="skip-link" href="#top">Skip to content</a>
   <div class="topline"><span>WENDELL, NORTH CAROLINA</span><span>THE WORLD’S ONLY DOG-OWNED AUDIO BOUTIQUE</span><span>3 N MAIN STREET</span></div>
   <header class="site-header">
     <a class="brand" href="index.html" aria-label="Wendell Wax Records home"><img class="brand-logo" src="assets/wwr-logo.webp" alt="Wendell Wax Records logo"><span>WENDELL WAX <b>RECORDS</b></span></a>
@@ -48,34 +50,74 @@
     <nav id="main-nav" class="main-nav" aria-label="Main navigation"><a href="inventory.html">Inventory</a><a href="merch.html">Merch</a><a href="ziggy-recommends.html">Ziggy’s picks</a><a href="ziggy-loves.html">Ziggy Loves</a><a href="parody-covers.html">Parody covers</a><a href="after-party.html">After Party</a><a href="the-owners.html">The owners</a><a href="index.html#visit">Visit</a><a href="cart.html">Cart <span id="header-cart-count">0</span></a></nav>
   </header>
   <main id="top">
-    <h1 class="visually-hidden">Wendell Wax Records — An Audio Boutique in Wendell, North Carolina</h1>
-    <section class="hero">
-      <figure class="hero-scene hero-photo">
-        <img class="hero-photo-img" src="assets/ziggy-newspaper.jpg" alt="The Beatles read a newspaper announcing that Ziggy Stardog opened the first canine record store in the USA" fetchpriority="high" decoding="async">
+    <section class="home-hero section-pad" aria-labelledby="home-title">
+      <div class="home-intro">
+        <p class="home-kicker">Independent record shop · Wendell, NC</p>
+        <h1 id="home-title">Wendell Wax <em>Records.</em></h1>
+        <p class="home-description">New and used records, tapes, CDs, and hi-fi gear at the world’s only dog-owned audio boutique.</p>
+        <div class="home-actions">
+          <a class="home-primary" href="inventory.html">Browse inventory <span aria-hidden="true">↗</span></a>
+          <a class="home-secondary" href="#visit">Plan a visit <span aria-hidden="true">↓</span></a>
+        </div>
+      </div>
+      <figure class="home-feature">
+        <img src="assets/ziggy-newspaper.jpg" alt="The Beatles read a newspaper announcing Ziggy Stardog’s record shop" width="1249" height="1007" fetchpriority="high">
+        <figcaption>
+          <a href="the-owners.html">Meet Ziggy Stardog <span aria-hidden="true">↗</span></a>
+        </figcaption>
       </figure>
-      <nav class="hero-socials" aria-label="Follow Wendell Wax Records">
-        <a href="https://www.instagram.com/wendell.wax.records/" target="_blank" rel="noopener noreferrer">Instagram <span aria-hidden="true">↗</span></a>
-        <a href="https://youtube.com/@wendell.wax.records" target="_blank" rel="noopener noreferrer">YouTube <span aria-hidden="true">↗</span></a>
-      </nav>
     </section>
 
-
-    <section id="finds" class="finds-section section-pad">
-      
+    <section id="finds" class="finds-section section-pad" aria-labelledby="finds-title">
+      <div class="home-section-heading">
+        <h2 id="finds-title">In the shop</h2>
+        <a class="home-secondary" href="inventory.html">View inventory <span aria-hidden="true">↗</span></a>
+      </div>
       <div class="finds-grid">
-        <article class="find-card find-vinyl"><div class="find-art vinyl-art"><div class="sleeve-shape"><span></span></div><div class="lp"><i></i></div><b class="asterisk">✳</b></div><div class="find-label"><h3>Vinyl records</h3><p>New and used records across rock, soul, jazz, and more.</p></div></article>
-        <article class="find-card find-formats"><div class="find-art formats-art"><div class="cassette cassette-back"></div><div class="cd-shape"></div><div class="cassette cassette-front"><span>PLAY</span></div><b class="asterisk">✳</b></div><div class="find-label"><h3>CDs, tapes &amp; more</h3><p>Compact discs, cassettes, box sets, and other formats.</p></div></article>
-        <article class="find-card find-gear"><div class="find-art gear-art"><div class="speaker speaker-a"><i></i></div><div class="amp-shape"><span>STEREO</span><i></i><i></i></div><div class="speaker speaker-b"><i></i></div><b class="asterisk">✳</b></div><div class="find-label"><h3>Audio &amp; oddities</h3><p>Audio equipment, music books, posters, and collectibles.</p></div></article>
+        <article class="find-card find-vinyl"><div aria-hidden="true" class="find-art vinyl-art"><div class="sleeve-shape"><span></span></div><div class="lp"><i></i></div><b class="asterisk">✳</b></div><div class="find-label"><h3>Vinyl records</h3><p>New and used records across rock, soul, jazz, and more.</p></div></article>
+        <article class="find-card find-formats"><div aria-hidden="true" class="find-art formats-art"><div class="cassette cassette-back"></div><div class="cd-shape"></div><div class="cassette cassette-front"><span>PLAY</span></div><b class="asterisk">✳</b></div><div class="find-label"><h3>CDs, tapes &amp; more</h3><p>Compact discs, cassettes, box sets, and other formats.</p></div></article>
+        <article class="find-card find-gear"><div aria-hidden="true" class="find-art gear-art"><div class="speaker speaker-a"><i></i></div><div class="amp-shape"><span>STEREO</span><i></i><i></i></div><div class="speaker speaker-b"><i></i></div><b class="asterisk">✳</b></div><div class="find-label"><h3>Audio &amp; oddities</h3><p>Audio equipment, music books, posters, and collectibles.</p></div></article>
       </div>
       
     </section>
 
-    <section class="collections-section section-pad"><div class="collection-links"><a class="collection-link afterparty-link" href="after-party.html"><span class="afterparty-link-mark">✳</span><span><small>FIRST AFTER PARTY · SUN, JAN 24 · 6 PM</small><strong>Pink Floyd’s <i>Animals</i></strong><em>50th anniversary · event details →</em></span><b class="collection-arrow">↗</b></a><a class="collection-link picks-link" href="ziggy-recommends.html"><span class="collection-orbit"><i>LP</i><b>✳</b></span><span><strong>Ziggy recommends</strong><em>View Ziggy’s selections →</em></span><b class="collection-arrow">↗</b></a><a class="collection-link parody-link" href="parody-covers.html"><span class="parody-burst">✷</span><span><small>PARODY COVER ART</small><strong>Parody album covers</strong></span><b class="collection-arrow">↗</b></a></div></section>
+    <section class="home-discover section-pad" aria-labelledby="discover-title">
+      <div class="home-section-heading">
+        <h2 id="discover-title">Alongside the records</h2>
+      </div>
+      <div class="home-stories">
+        <a class="home-story" href="after-party.html">
+          <img src="assets/animals-after-party.jpg" alt="" width="1536" height="1024" loading="lazy">
+          <div><span class="home-kicker">Listening party</span><h3>Pink Floyd’s <i>Animals</i></h3><span>Event details ↗</span></div>
+        </a>
+        <a class="home-story" href="ziggy-recommends.html">
+          <img src="assets/people/ziggy.webp" alt="" width="825" height="1100" loading="lazy">
+          <div><span class="home-kicker">Staff picks</span><h3>Ziggy recommends</h3><span>Explore the records ↗</span></div>
+        </a>
+        <a class="home-story" href="parody-covers.html">
+          <img src="assets/parodies/ziggy-stardog-yellow.webp" alt="" loading="lazy">
+          <div><span class="home-kicker">Cover art</span><h3>Parody album covers</h3><span>Browse the gallery ↗</span></div>
+        </a>
+      </div>
+    </section>
 
-    <section id="visit" class="visit-section section-pad"><div class="visit-ticket"><div class="ticket-header"><span>WENDELL WAX RECORDS</span><span>✳</span></div><div class="ticket-columns"><div><small>ADDRESS</small><p>3 N Main Street<br>Wendell, NC 27591<br><span>UPSTAIRS · DOWNTOWN</span></p><a href="https://maps.google.com/?q=3+N+Main+Street,+Wendell,+NC+27591" target="_blank" rel="noreferrer">OPEN MAP ↗</a></div><div><small>LIMITED HOURS UNTIL 2027</small><p>FRI · SATURDAY · SUNDAY<br>11-7ish</p><a href="tel:+19842562880">CALL 984-256-2880 ↗</a></div></div><div class="ticket-footer"><span>AN AUDIO BOUTIQUE</span><span>DOWNTOWN WENDELL</span></div></div></section>
+    <section id="visit" class="home-visit section-pad" aria-labelledby="visit-title">
+      <div>
+        <h2 id="visit-title">Visit the shop</h2>
+        <address>3 N Main Street, upstairs<br>Wendell, NC 27591</address>
+        <div class="home-actions">
+          <a class="home-primary" href="https://maps.google.com/?q=3+N+Main+Street,+Wendell,+NC+27591" target="_blank" rel="noopener noreferrer">Get directions <span aria-hidden="true">↗</span></a>
+          <a class="home-secondary" href="tel:+1-984-256-2880">984-256-2880</a>
+        </div>
+      </div>
+      <div class="home-hours">
+        <h3>Limited hours until 2027</h3>
+        <p>Friday through Sunday<br>11–7ish</p>
+      </div>
+    </section>
     
   </main>
-  <footer class="site-footer"><a class="brand footer-brand" href="index.html"><img class="brand-logo" src="assets/wwr-logo.webp" alt="Wendell Wax Records logo"><span>WENDELL WAX <b>RECORDS</b></span></a><p>AN AUDIO BOUTIQUE<br>DOWNTOWN WENDELL, NORTH CAROLINA</p><div class="footer-right"><span>© <span id="year">2026</span> WENDELL WAX RECORDS</span></div></footer>
+  <footer class="site-footer"><a class="brand footer-brand" href="index.html"><img class="brand-logo" src="assets/wwr-logo.webp" alt="Wendell Wax Records logo"><span>WENDELL WAX <b>RECORDS</b></span></a><p>AN AUDIO BOUTIQUE<br>DOWNTOWN WENDELL, NORTH CAROLINA</p><div class="footer-right"><a href="https://www.instagram.com/wendell.wax.records/">Instagram</a> <a href="https://youtube.com/@wendell.wax.records">YouTube</a><span>© <span id="year">2026</span> WENDELL WAX RECORDS</span></div></footer>
   <script src="script.js" defer></script>
 <script src="site.js" defer></script></body>
 

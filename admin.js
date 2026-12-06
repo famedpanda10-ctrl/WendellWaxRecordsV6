@@ -249,5 +249,10 @@ document.querySelectorAll('[data-section]').forEach(button => button.addEventLis
   const music = button.dataset.section === 'music'; $('inventory-manager').classList.toggle('admin-hidden', music); $('music-manager').classList.toggle('admin-hidden', !music);
   document.querySelectorAll('[data-section]').forEach(b => { b.classList.toggle('active', b === button); b.classList.toggle('secondary', b !== button); });
 }));
-db.auth.onAuthStateChange(() => { setTimeout(checkSession, 0); });
-checkSession();
+if (db) {
+  db.auth.onAuthStateChange(() => { setTimeout(checkSession, 0); });
+  checkSession();
+} else {
+  $('login-form').querySelector('button[type="submit"]').disabled = true;
+  message('Store Manager is unavailable. Check the Supabase connection before signing in.');
+}

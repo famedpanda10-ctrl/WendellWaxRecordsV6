@@ -4,6 +4,17 @@ const checkoutForm = document.querySelector("#cart-checkout-form");
 const checkoutButton = document.querySelector("#cart-checkout-button");
 const checkoutStatus = document.querySelector("#cart-checkout-status");
 const emailInput = document.querySelector("#cart-email");
+const stripeEnabled = window.wendellShopConfig?.stripeCheckoutEnabled === true;
+const checkoutAvailable = stripeEnabled && Boolean(window.supabaseClient);
+const checkoutUnavailableMessage = stripeEnabled
+  ? "Online checkout is unavailable right now. Please try again later."
+  : "Stripe checkout is being set up. Contact the shop to ask about a record.";
+
+document.querySelector("#cart-email-field").hidden = !checkoutAvailable;
+document.querySelector("#cart-payment-note").hidden = !checkoutAvailable;
+emailInput.disabled = !checkoutAvailable;
+checkoutStatus.textContent = checkoutAvailable ? "" : checkoutUnavailableMessage;
+
 
 let checkoutInProgress = false;
 let checkoutFingerprint = "";
@@ -154,10 +165,10 @@ function renderCartPage() {
 
   checkoutButton.disabled =
     items.length === 0 ||
-    !window.supabaseClient ||
+    !checkoutAvailable ||
     checkoutInProgress;
-  if (!window.supabaseClient) {
-    checkoutStatus.textContent = "Online checkout is unavailable right now. Please try again later.";
+  if (!checkoutAvailable) {
+    checkoutStatus.textContent = checkoutUnavailableMessage;
   }
 }
 
@@ -183,7 +194,7 @@ list.addEventListener("click", event => {
 
 window.addEventListener("wendell-cart-updated", renderCartPage);
 window.addEventListener("wendell-cart-error", event => {
-  checkoutStatus.textContent = event.detail.message;
+  if (checkoutAvailable) checkoutStatus.textContent = event.detail.message;
 });
 
 async function getCheckoutError(error) {
@@ -217,8 +228,8 @@ checkoutForm.addEventListener("submit", async event => {
 
   if (!checkoutForm.reportValidity()) return;
 
-  if (!window.supabaseClient) {
-    checkoutStatus.textContent = "Online checkout is unavailable right now. Please try again later.";
+  if (!checkoutAvailable) {
+    checkoutStatus.textContent = checkoutUnavailableMessage;
     return;
   }
 
@@ -314,7 +325,7 @@ checkoutForm.addEventListener("submit", async event => {
 
 renderCartPage();
 if (new URLSearchParams(window.location.search).get("checkout") === "cancelled") {
-  checkoutStatus.textContent = window.supabaseClient
+  checkoutStatus.textContent = checkoutAvailable
     ? "You returned from checkout. Your cart is still saved, and you can continue when you’re ready."
-    : "Your cart is still saved. Online checkout is unavailable right now.";
+    : `Your cart is still saved. ${checkoutUnavailableMessage}`;
 }

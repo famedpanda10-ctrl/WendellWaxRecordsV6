@@ -583,3 +583,18 @@ function createCartUi() {
 }
 
 createCartUi();
+
+const printifyShopLink = document.querySelector("#printify-shop-link");
+const printifyShopUrl = window.wendellShopConfig?.printifyShopUrl;
+if (printifyShopLink && printifyShopUrl) {
+  try {
+    const url = new URL(printifyShopUrl);
+    if (url.protocol === "https:" && !url.username && !url.password) {
+      printifyShopLink.href = url.href;
+      printifyShopLink.hidden = false;
+      document.querySelector("#printify-placeholder").hidden = true;
+    }
+  } catch {
+    // Keep the setup message visible until a valid published shop URL is supplied.
+  }
+}

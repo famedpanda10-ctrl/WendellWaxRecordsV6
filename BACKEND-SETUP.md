@@ -75,7 +75,7 @@ supabase functions deploy create-checkout-session
 supabase functions deploy stripe-webhook --no-verify-jwt
 ```
 
-The checkout function is configured with `verify_jwt = false` in `supabase/config.toml` so guest checkout can work from the static site. It accepts an email, cart item IDs/quantities, and an idempotency key; it recalculates prices and reserves stock in the database. The `SITE_URL` secret is required, and CORS is restricted to that site's origin plus `ALLOWED_ORIGINS`. CORS is not authentication or abuse prevention: configure a trusted gateway/WAF rate limit before accepting live payments. Never put a service-role key or Stripe secret in the browser.
+The checkout function is configured with `verify_jwt = false` in `supabase/config.toml` so guest checkout can work from the static site. It accepts a JSON request up to 16 KiB with an email, cart item IDs/quantities, and an idempotency key. It recalculates prices and reserves stock in the database. The `SITE_URL` secret is required, and CORS is restricted to that site's origin plus `ALLOWED_ORIGINS`. CORS is not authentication or abuse prevention: configure a trusted gateway/WAF rate limit before accepting live payments. Never put a service-role key or Stripe secret in the browser.
 
 ## 6. Register the Stripe webhook
 

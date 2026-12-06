@@ -21,3 +21,5 @@ jobs:
           done
       - name: Check storefront links and assets
         run: python3 tests/check_site.py
+      - name: Test checkout request parsing
+        run: node --test tests/checkout-body.test.mjs

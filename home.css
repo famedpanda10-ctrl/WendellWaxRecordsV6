@@ -112,6 +112,7 @@
 .home-feature figcaption a:hover { text-decoration: underline; }
 
 .home-page .finds-section,
+.home-discover,
 .home-visit { padding-block: clamp(2.75rem, 6vw, 6rem); }
 
 .home-page .finds-section { background: #fff9ed; }
@@ -135,26 +136,7 @@
 .home-page .find-label p { font-size: .9rem; }
 .home-page .find-label h3 { margin-top: 0; }
 
-.home-discover {
-  padding-block: clamp(2rem, 4vw, 4rem);
-  background: #e2e9dc;
-}
-
-.home-discover .home-section-heading,
-.home-stories {
-  max-width: 54rem;
-  margin-inline: auto;
-}
-
-.home-stories {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 1rem;
-}
-
-.home-discover .home-section-heading h2 {
-  font-size: clamp(2.35rem, 4vw, 3.65rem);
-}
+.home-discover { background: #e2e9dc; }
 
 .home-story {
   display: flex;
@@ -170,7 +152,7 @@
   display: grid;
   place-items: center;
   grid-template: minmax(0, 1fr) / minmax(0, 1fr);
-  height: clamp(6.5rem, 11vw, 9rem);
+  height: 205px;
   padding: .65rem;
   background: #d4b89a;
 }
@@ -234,7 +216,9 @@
   .home-hero,
   .home-visit { grid-template-columns: 1fr; }
   .home-hero { gap: 1.8rem; }
-  .home-stories { grid-template-columns: 1fr; }
+}
+
+@media (max-width: 650px) {
   .home-story { display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 1fr); }
   .home-story-art { height: 6.5rem; align-self: center; }
   .home-story-art img { max-height: 5.2rem; }

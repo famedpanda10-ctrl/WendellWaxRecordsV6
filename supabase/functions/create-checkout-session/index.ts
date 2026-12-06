@@ -1,5 +1,6 @@
 import Stripe from "npm:stripe@17.7.0";
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { readCheckoutBody } from "../_shared/checkout-body.mjs";
 
 function configuredSiteUrl() {
   const rawUrl = Deno.env.get("SITE_URL")?.trim();
@@ -88,6 +89,11 @@ Deno.serve(async (req: Request) => {
   const respond = (data: unknown, status = 200) =>
     jsonResponse(data, status, corsOrigin);
 
+  const parsed = await readCheckoutBody(req);
+  if ("error" in parsed) {
+    return respond({ error: parsed.error }, parsed.status);
+  }
+  const body: { email?: unknown; items?: unknown; idempotency_key?: unknown } = parsed.body;
   let orderId: string | null = null;
 
   try {
@@ -122,14 +128,6 @@ Deno.serve(async (req: Request) => {
     );
 
     const stripe = new Stripe(stripeSecretKey, { httpClient: Stripe.createFetchHttpClient() });
-
-    // Read checkout information.
-    let body: { email?: unknown; items?: unknown; idempotency_key?: unknown };
-    try {
-      body = await req.json();
-    } catch {
-      return respond({ error: "Invalid JSON request body." }, 400);
-    }
 
     if (!body || typeof body !== "object" || Array.isArray(body)) {
       return respond({ error: "Invalid JSON request body." }, 400);

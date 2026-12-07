@@ -1,11 +1,8 @@
 """Browser checks using a static server and local fixtures only."""
-import io
 import json
 import os
 from pathlib import Path
 import threading
-from tempfile import TemporaryDirectory
-import wave
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
@@ -28,16 +25,6 @@ class QuietHandler(SimpleHTTPRequestHandler):
         except (BrokenPipeError, ConnectionResetError):
             # Chromium sometimes cancels lazy image requests on navigation.
             pass
-
-
-def audio_fixture():
-    output = io.BytesIO()
-    with wave.open(output, "wb") as audio:
-        audio.setnchannels(1)
-        audio.setsampwidth(2)
-        audio.setframerate(8000)
-        audio.writeframes(bytes(8000 * 2 * 5))
-    return {"name": "test-tone.wav", "mimeType": "audio/wav", "buffer": output.getvalue()}
 
 
 def routes_and_accessibility(page, base):
@@ -141,7 +128,7 @@ def account_navigation(page, base):
     print("Account icon routes visitors and customers to Account, and verified owners to Store Manager.")
 
 
-def commerce_and_audio(page, base):
+def commerce(page, base):
     page.route("**/supabase-config.js", lambda route: route.fulfill(
         content_type="text/javascript",
         body=f"""window.supabaseClient = {{
@@ -188,20 +175,7 @@ def commerce_and_audio(page, base):
     page.goto(base + "/cart.html")
     expect(page.locator("#cart-page-subtotal")).to_have_text("$10.00")
     expect(page.get_by_role("button", name="Continue to checkout")).to_be_disabled()
-    page.goto(base)
-    with TemporaryDirectory() as folder:
-        fixture = Path(folder) / "test-tone.wav"
-        fixture.write_bytes(audio_fixture()["buffer"])
-        page.locator("#local-audio-file").set_input_files(fixture)
-        expect(page.locator("#local-audio-status")).to_contain_text("is ready")
-        assert page.locator("#local-audio").evaluate("audio => audio.paused")
-        page.locator("#local-audio").evaluate("audio => { audio.currentTime = 2; }")
-        page.wait_for_function("JSON.parse(localStorage.getItem('wendell-local-audio-position'))?.second === 2")
-        page.reload()
-        page.locator("#local-audio-file").set_input_files(fixture)
-        expect(page.locator("#local-audio-status")).to_contain_text("is ready")
-        assert page.locator("#local-audio").evaluate("audio => audio.paused && audio.currentTime === 2")
-    print("Disconnected wishlist save, product zoom, cart focus, checkout hold and local audio position passed.")
+    print("Disconnected wishlist save, product zoom, cart focus and checkout hold passed.")
     page.unroute("**/supabase-config.js")
 
 
@@ -430,7 +404,7 @@ def main():
             routes_and_accessibility(page, base)
             navigation_and_gallery(page, base)
             account_navigation(page, base)
-            commerce_and_audio(page, base)
+            commerce(page, base)
             authenticated_wishlist(page, base)
             published_content(page, base)
             owner_content_editor(page, base)

@@ -1,6 +1,7 @@
 """Browser checks using a static server and local fixtures only."""
 import json
 import os
+import re
 from pathlib import Path
 import threading
 from functools import partial
@@ -30,6 +31,8 @@ class QuietHandler(SimpleHTTPRequestHandler):
 def routes_and_accessibility(page, base):
     failures = []
     for path in sorted(ROOT.glob("*.html")):
+        if re.fullmatch(r"google[0-9a-f]{16}\.html", path.name):
+            continue
         response = page.goto(f"{base}/{path.name}", wait_until="domcontentloaded")
         assert response and response.ok, path
         for width in WIDTHS:

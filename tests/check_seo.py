@@ -1,5 +1,6 @@
 """Validate the crawlable storefront heads and the offline catalog renderer."""
 import json
+import re
 from pathlib import Path
 import subprocess
 import sys
@@ -59,7 +60,11 @@ class SeoTests(unittest.TestCase):
         titles = set()
         descriptions = set()
         for path in ROOT.glob("*.html"):
-            page = Page(path.read_text(encoding="utf-8"))
+            source = path.read_text(encoding="utf-8")
+            if re.fullmatch(r"google[0-9a-f]{16}\.html", path.name):
+                self.assertEqual(source.strip(), f"google-site-verification: {path.name}")
+                continue
+            page = Page(source)
             directives = ", ".join(page.meta.get("robots", []))
             if path.name not in config["pages"]:
                 self.assertIn("noindex", directives, path.name)
